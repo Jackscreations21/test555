@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Set the schedule PIN</title>
+<link rel="stylesheet" href="styles.css">
+<script>
+  try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<header class="masthead">
+  <p class="kicker">Owner tools</p>
+  <h1>Set the schedule PIN</h1>
+  <p class="venue">Turn the 4-digit lock on, change it, or take it off.</p>
+</header>
+
+<main id="main">
+  <section class="card" aria-labelledby="s1">
+    <h2 id="s1">1. Choose a PIN</h2>
+    <p>Type the four digits you want. Nothing you type here is sent anywhere: this page turns the PIN
+      into a scrambled code inside your own browser, and only that code goes into the file.</p>
+    <form id="form" class="pin-row" autocomplete="off">
+      <label for="pin" class="label">New PIN</label>
+      <input id="pin" name="pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+             autocomplete="off" aria-describedby="pin-msg" required>
+      <button class="btn" type="submit">Make the line</button>
+    </form>
+    <p id="pin-msg" class="hint" role="status">Four digits, 0 to 9.</p>
+  </section>
+
+  <section class="card" id="result" aria-labelledby="s2" hidden>
+    <h2 id="s2">2. Copy this line</h2>
+    <code class="codeline" id="line" tabindex="0"></code>
+    <div class="pin-row">
+      <button class="btn" type="button" id="copy">Copy</button>
+      <span id="copied" class="hint" role="status"></span>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="s3">
+    <h2 id="s3">3. Paste it into access.json on GitHub</h2>
+    <ol>
+      <li>Open <a href="https://github.com/Jackscreations21/test555/edit/main/access.json">access.json in the GitHub editor</a>
+        (sign in to GitHub if it asks).</li>
+      <li>Select everything in the file and delete it.</li>
+      <li>Paste the line you copied in step 2, so it is the only thing in the file.</li>
+      <li>Press the green <b>Commit changes…</b> button, then <b>Commit changes</b> again.</li>
+      <li>Wait a minute or two, then open <a href="./">the schedule</a>. It should ask for the PIN.</li>
+    </ol>
+  </section>
+
+  <section class="card" aria-labelledby="s4">
+    <h2 id="s4">Taking the PIN off</h2>
+    <p>Do step 3, but paste this line instead:</p>
+    <code class="codeline" tabindex="0">{"pin_sha256": null}</code>
+  </section>
+
+  <section class="card" aria-labelledby="s5">
+    <h2 id="s5">What the PIN does and does not do</h2>
+    <p>It keeps casual visitors from reading the schedule page. It is not strong security: there are only
+      10,000 possible 4-digit codes, and this is a public website, so someone determined could try them all
+      or read the files directly. The data file <a href="schedule.json">schedule.json</a> is left open on
+      purpose so the game can read it. Do not put anything private in the schedule.</p>
+  </section>
+</main>
+
+<footer class="foot"><p><a href="./">Back to the schedule</a></p></footer>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var pin = $('pin').value.trim();
+    var msg = $('pin-msg');
+    if (!/^[0-9]{4}$/.test(pin)) {
+      msg.textContent = 'The PIN has to be exactly four digits, for example 0427.';
+      $('result').hidden = true;
+      return;
+    }
+    if (!window.crypto || !crypto.subtle) {
+      msg.textContent = 'This browser cannot make the code here. Open this page from its https web address.';
+      return;
+    }
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(pin)).then(function (buf) {
+      var hex = Array.prototype.map.call(new Uint8Array(buf), function (b) {
+        return b.toString(16).padStart(2, '0');
+      }).join('');
+      $('line').textContent = '{"pin_sha256": "' + hex + '"}';
+      $('result').hidden = false;
+      $('copied').textContent = '';
+      msg.textContent = 'Done. Remember the PIN: it cannot be read back out of the line.';
+      $('pin').value = '';
+    });
+  });
+  $('copy').addEventListener('click', function () {
+    var text = $('line').textContent;
+    var done = function () { $('copied').textContent = 'Copied.'; };
+    var manual = function () { $('copied').textContent = 'Select the line above and copy it by hand.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, manual);
+    else manual();
+  });
+})();
+</script>
+</body>
+</html>

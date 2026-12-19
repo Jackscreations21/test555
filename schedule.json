@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "theater": "Van Wezel Performing Arts Hall",
+  "timezone": "America/New_York",
+  "show": {
+    "title": "The Understudy",
+    "act_one_minutes": 55,
+    "intermission_minutes": 15,
+    "act_two_minutes": 50
+  },
+  "calls": {
+    "crew_call_minutes_before": 180,
+    "cast_first_arrival_minutes_before": 90,
+    "cast_last_arrival_minutes_before": 35,
+    "half_hour_minutes_before": 30,
+    "house_opens_minutes_before": 30,
+    "places_minutes_before": 5
+  },
+  "performances": [
+    {"id": "example-1", "date": "2027-01-09", "curtain": "19:30", "note": "Example entry: replace with real dates", "example": true},
+    {"id": "example-2", "date": "2027-01-10", "curtain": "14:00", "note": "Example matinee: replace with real dates", "example": true},
+    {"id": "example-3", "date": "2027-01-16", "curtain": "19:30", "note": "Example entry: replace with real dates", "example": true}
+  ]
+}

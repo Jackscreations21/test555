@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>Theater Schedule</title>
+<link rel="stylesheet" href="styles.css">
+<script>
+  // Apply a saved theme choice before first paint.
+  try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the schedule</a>
+
+<header class="masthead">
+  <div class="masthead-row">
+    <p class="kicker">Call sheet</p>
+    <div class="tools">
+      <button type="button" id="lock-btn" class="tool" hidden>Lock</button>
+      <button type="button" id="theme-btn" class="tool" aria-label="Switch between light and dark theme">Theme</button>
+    </div>
+  </div>
+  <h1 id="show-title">Theater Schedule</h1>
+  <p class="venue" id="venue"></p>
+</header>
+
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status">Opening the schedule…</p>
+
+  <!-- PIN pad: shown only when access.json holds a PIN hash -->
+  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
+    <h2 id="gate-title">Company only</h2>
+    <p id="gate-help">Enter the 4-digit PIN to see the schedule.</p>
+    <div class="dots" id="dots" role="img" aria-label="0 of 4 digits entered">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <p id="gate-msg" class="gate-msg" role="alert"></p>
+    <div class="pad" id="pad">
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" data-k="clear" class="pad-word">Clear</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="back" class="pad-word" aria-label="Delete last digit">Delete</button>
+    </div>
+  </section>
+
+  <div id="errors" class="errors" role="alert" hidden></div>
+
+  <div id="content" hidden>
+    <section id="now" class="now" aria-labelledby="now-title"></section>
+    <p id="example-note" class="example-note" hidden>
+      Entries stamped <span class="stamp">Example</span> are placeholders so the page has something to show.
+      They are not real performances.
+    </p>
+    <section aria-labelledby="upcoming-title">
+      <h2 id="upcoming-title" class="section-title">Upcoming performances</h2>
+      <div id="upcoming"></div>
+    </section>
+    <details id="past-wrap" class="past" hidden>
+      <summary><span class="section-title" id="past-title">Past performances</span></summary>
+      <div id="past"></div>
+    </details>
+  </div>
+</main>
+
+<footer class="foot">
+  <p id="tz-note"></p>
+  <p id="owner-note" class="owner-note" hidden>
+    No PIN set: this page is open to anyone with the link.
+    <a href="set-pin.html">Set a PIN</a>
+  </p>
+  <p><a href="schedule.json">schedule.json</a> is the source for everything on this page.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
