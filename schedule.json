@@ -4,9 +4,9 @@
   "timezone": "America/New_York",
   "show": {
     "title": "The Understudy",
-    "act_one_minutes": 55,
+    "act_one_minutes": 26,
     "intermission_minutes": 15,
-    "act_two_minutes": 50
+    "act_two_minutes": 21
   },
   "calls": {
     "crew_call_minutes_before": 180,

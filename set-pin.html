@@ -94,7 +94,7 @@
       $('line').textContent = '{"pin_sha256": "' + hex + '"}';
       $('result').hidden = false;
       $('copied').textContent = '';
-      msg.textContent = 'Done. Remember the PIN: it cannot be read back out of the line.';
+      msg.textContent = 'Done. Remember the PIN: this page does not show it again. (The line is not secret: anyone could work the PIN out from it.)';
       $('pin').value = '';
     });
   });

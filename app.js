@@ -285,7 +285,7 @@
     var live = now >= sheet.start && now < sheet.end;
     var k = rowNow(sheet, now);
     var card = el('article', 'perf' + (live ? ' is-live' : ''));
-    var hid = 'perf-' + p.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+    var hid = 'perf-' + p.id.replace(/[^a-zA-Z0-9-]/g, function (c) { return '_' + c.charCodeAt(0).toString(16) + '_'; });   // (one id per performance: "jan 9" and "jan_9" both made perf-jan_9)
     card.setAttribute('aria-labelledby', hid);
 
     var head = el('div', 'perf-head');
