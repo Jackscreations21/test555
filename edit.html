@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<title>Change showtimes</title>
+<link rel="stylesheet" href="styles.css">
+<script>
+  try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the editor</a>
+
+<header class="masthead">
+  <div class="masthead-row">
+    <p class="kicker">Owner tools</p>
+    <div class="tools">
+      <button type="button" id="lock-btn" class="tool" hidden>Lock</button>
+      <button type="button" id="theme-btn" class="tool" aria-label="Switch between light and dark theme">Theme</button>
+    </div>
+  </div>
+  <h1>Change showtimes</h1>
+  <p class="venue" id="venue">Move a performance, add one, or take one off. The schedule page and the game both follow this.</p>
+</header>
+
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status">Opening the schedule…</p>
+
+  <!-- PIN pad: the same casual lock as the schedule page (pin-gate.js) -->
+  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
+    <h2 id="gate-title">Company only</h2>
+    <p id="gate-help">Enter the 4-digit PIN to open the editor.</p>
+    <div class="dots" id="dots" role="img" aria-label="0 of 4 digits entered">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <p id="gate-msg" class="gate-msg" role="alert"></p>
+    <div class="pad" id="pad">
+      <button type="button" data-k="1">1</button>
+      <button type="button" data-k="2">2</button>
+      <button type="button" data-k="3">3</button>
+      <button type="button" data-k="4">4</button>
+      <button type="button" data-k="5">5</button>
+      <button type="button" data-k="6">6</button>
+      <button type="button" data-k="7">7</button>
+      <button type="button" data-k="8">8</button>
+      <button type="button" data-k="9">9</button>
+      <button type="button" data-k="clear" class="pad-word">Clear</button>
+      <button type="button" data-k="0">0</button>
+      <button type="button" data-k="back" class="pad-word" aria-label="Delete last digit">Delete</button>
+    </div>
+  </section>
+
+  <div id="errors" class="errors" role="alert" hidden></div>
+
+  <div id="editor" hidden>
+    <p class="hint lock-note">
+      <b>About the lock:</b> the PIN is only a casual lock. Anyone who guesses it can look at this editor,
+      but nobody can <em>save</em> without your GitHub token or your GitHub sign-in. That is the real protection.
+    </p>
+    <p id="source-note" class="hint"></p>
+
+    <section class="card" aria-labelledby="perf-title">
+      <h2 id="perf-title">Performances</h2>
+      <p class="hint" id="tz-help"></p>
+      <div id="perfs"></div>
+      <div class="pin-row">
+        <button type="button" class="btn" id="add-perf">Add a performance</button>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="hall-title">
+      <h2 id="hall-title">The theater and the show</h2>
+      <div class="ed-grid" id="top-fields"></div>
+      <div class="readonly-box" id="acts"></div>
+    </section>
+
+    <section class="card" aria-labelledby="calls-title">
+      <h2 id="calls-title">Call times</h2>
+      <p class="hint">Minutes <b>before curtain</b>. These apply to every performance.</p>
+      <div class="ed-grid" id="call-fields"></div>
+    </section>
+
+    <section class="card save-card" aria-labelledby="save-title">
+      <h2 id="save-title">Save</h2>
+      <div id="changes"></div>
+      <div id="problems" class="notice bad" hidden></div>
+      <div class="pin-row">
+        <button type="button" class="btn plain" id="start-over">Undo all my changes</button>
+      </div>
+
+      <h3 class="sub-title">Save to the website</h3>
+      <div id="token-saved" hidden>
+        <p>A GitHub token is kept in this browser, so you can save straight away.</p>
+        <div class="pin-row">
+          <button type="button" class="btn plain" id="forget-token">Forget this token</button>
+        </div>
+      </div>
+      <div id="token-ask">
+        <label class="field" for="token">
+          <span class="field-label">Your GitHub token</span>
+          <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"
+                 aria-describedby="token-help token-err">
+        </label>
+        <p class="err" id="token-err"></p>
+        <p class="hint" id="token-help">Paste the token you made on GitHub (it starts with <code>github_pat_</code>).
+          It is kept only in this browser on this device, and is only ever sent to GitHub itself.
+          It is never put in the website, the schedule file or a web address.</p>
+        <details class="steps">
+          <summary>How to make a token (one time, about 3 minutes)</summary>
+          <ol>
+            <li>Sign in to GitHub, then open
+              <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener noreferrer">New fine-grained token</a>
+              (it is under your picture → Settings → Developer settings → Personal access tokens → Fine-grained tokens).</li>
+            <li><b>Token name:</b> <code>Schedule editor</code>. <b>Expiration:</b> 90 days is fine. When it runs out,
+              saving stops working and you make a new one the same way.</li>
+            <li><b>Resource owner:</b> you (Jackscreations21).</li>
+            <li><b>Repository access:</b> choose <b>Only select repositories</b>, then pick <b>test555</b> and nothing else.</li>
+            <li><b>Permissions:</b> open <b>Repository permissions</b>, find <b>Contents</b> and set it to <b>Read and write</b>.
+              Leave everything else on <b>No access</b>. (GitHub adds “Metadata: Read-only” by itself. That is normal and cannot be turned off.)</li>
+            <li>Press <b>Generate token</b> at the bottom and copy the token. GitHub shows it only once.</li>
+            <li>Paste it in the box above and press <b>Save to the website</b>.</li>
+          </ol>
+          <p class="hint">Anyone who has this token can change the files in test555, and nothing else of yours.
+            On a shared computer, press <b>Forget this token</b> when you are done. If you think someone else has it,
+            delete it on the same GitHub page and make a new one.</p>
+        </details>
+      </div>
+      <div class="pin-row">
+        <button type="button" class="btn" id="save-gh">Save to the website</button>
+      </div>
+      <div id="save-msg" role="status" aria-live="polite"></div>
+
+      <h3 class="sub-title">Save without a token</h3>
+      <p>Prefer not to make a token? Copy the new schedule and paste it into GitHub’s own editor.</p>
+      <div class="pin-row">
+        <button type="button" class="btn plain" id="show-file">Show the new schedule file</button>
+      </div>
+      <div id="manual" hidden>
+        <label class="field" for="file-text">
+          <span class="field-label">The new schedule.json</span>
+          <textarea id="file-text" class="filetext" readonly spellcheck="false"></textarea>
+        </label>
+        <div class="pin-row">
+          <button type="button" class="btn" id="copy-file">Copy</button>
+          <span id="copied" class="hint" role="status"></span>
+        </div>
+        <ol>
+          <li>Open <a href="https://github.com/Jackscreations21/test555/edit/main/schedule.json" target="_blank" rel="noopener noreferrer">schedule.json in GitHub’s editor</a>
+            (sign in if it asks).</li>
+          <li>Click in the file, select everything (<kbd>Ctrl</kbd>+<kbd>A</kbd>, or <kbd>⌘</kbd>+<kbd>A</kbd> on a Mac) and paste
+            (<kbd>Ctrl</kbd>+<kbd>V</kbd> or <kbd>⌘</kbd>+<kbd>V</kbd>), so the new text replaces all of the old.</li>
+          <li>Press the green <b>Commit changes…</b> button, then <b>Commit changes</b> again.</li>
+        </ol>
+        <p class="hint">The schedule page and the game pick it up within about 10 minutes.</p>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="foot">
+  <p id="owner-note" class="owner-note" hidden>No PIN set: the schedule and this editor are open to anyone with the link (saving still needs GitHub).
+    <a href="set-pin.html">Set a PIN</a></p>
+  <p><a href="./">Back to the schedule</a></p>
+</footer>
+
+<script src="schedule-core.js"></script>
+<script src="pin-gate.js"></script>
+<script src="edit.js"></script>
+</body>
+</html>

@@ -9,7 +9,8 @@ https://jackscreations21.github.io/test555/schedule.json
 - Plain `GET`, no authentication. The page's PIN gate does **not** cover this file.
 - GitHub Pages sends `Access-Control-Allow-Origin: *`, so a browser game on another origin can `fetch()` it.
 - GitHub Pages caches for about 10 minutes (`Cache-Control: max-age=600`), and a commit takes a minute or two to deploy. To skip the browser cache, use `fetch(url, { cache: 'no-store' })` or add a throwaway query string such as `?t=` + `Date.now()`.
-- The owner edits this file by hand. Validate it and fail soft (keep the last good copy) if it does not parse.
+- The owner edits this file with `edit.html` (which saves through the GitHub contents API as an ordinary commit to `main`) or by hand. Either way it can change at any time: validate it and fail soft (keep the last good copy) if it does not parse.
+- The page's rules below are code in `schedule-core.js` (`validate`, `performanceProblem`, `isRealDate`, `wallToInstant`, …), shared by `index.html` and `edit.html`. It also loads under node (`require('./schedule-core.js')`), so a game build can use it directly instead of copying.
 
 ## Shape
 
@@ -52,12 +53,43 @@ https://jackscreations21.github.io/test555/schedule.json
 | `calls.*_minutes_before` | integer ≥ 0 | yes, all six | Minutes **before curtain**. Apply to every performance. |
 | `performances` | array | yes | May be empty. Order in the file is not significant; sort by curtain instant. |
 | `performances[].id` | string | yes | Unique within the file. Stable handle for a performance. |
-| `performances[].date` | string `YYYY-MM-DD` | yes | Calendar date of the curtain, in `timezone`. |
-| `performances[].curtain` | string `HH:MM`, 24-hour, `00:00`–`23:59` | yes | Curtain time, in `timezone`. |
-| `performances[].note` | string | no | Free text shown on the page. |
-| `performances[].example` | boolean | no | `true` marks a placeholder entry. **The game should ignore performances where `example` is `true`.** |
+| `performances[].date` | string `YYYY-MM-DD` | yes | Calendar date of the curtain, in `timezone`. Must be a **real day**, year 1000 or later: `2027-02-30`, `2027-02-29` (not a leap year), `2027-04-31`, `2027-13-01` and `2027-00-10` are refused, never rolled over to a neighbouring day. |
+| `performances[].curtain` | string `HH:MM`, 24-hour, `00:00`–`23:59` | yes | Curtain time, in `timezone`. Exactly two digits each side (`9:30` and `24:00` are refused). |
+| `performances[].note` | string | no | Free text shown on the page. Either leave the field out or give a string (`""` is allowed and means no note). Any other value — a number, `true`, `null`, a list — breaks the rule. |
+| `performances[].example` | boolean | no | `true` marks a placeholder entry. Either leave the field out or give JSON `true` / `false` without quotes; leaving it out means `false`. Any other value — `"true"` in quotes, `1`, `null` — breaks the rule. **The game should ignore performances where `example` is `true`.** |
 
 Unknown extra fields should be ignored. The page skips (and reports) any single performance that breaks these rules and still shows the rest; it refuses the whole file if a top-level field is missing or wrong.
+
+### Ids written by the editor
+
+`edit.html` gives a new performance an id like `2027-02-06-evening` (or `-matinee` for a curtain before 17:00), adding `-2`, `-3`, … if that is taken. The id is fixed when the performance is added and does **not** change when the performance is moved, so the date in an id says nothing about the performance's date. Removed performances' ids are not reused in the same editing session.
+
+### Validating a performance (page and game alike)
+
+Both readers must accept and skip exactly the same performances. Check each one in this order and skip it at the first failure:
+
+1. it is a JSON object;
+2. `id` is a non-empty string not already used by an **earlier accepted** performance (a performance skipped for any reason does not claim its id);
+3. `date` is a real day as above;
+4. `curtain` matches `^([01]\d|2[0-3]):[0-5]\d$`;
+5. `note` is absent or a string;
+6. `example` is absent or a boolean.
+
+A performance that passes all six is valid. The page shows a valid performance with `example: true` stamped "Example"; the game counts it as valid (its id is taken) and then ignores it.
+
+A real-day check in JavaScript (the page's own, from `schedule-core.js`; `Date.UTC` alone is not enough: it rolls `2027-02-30` over to 2 March, and turns years 0–99 into 1900–1999):
+
+```js
+function isRealDate(s) {
+  const m = typeof s === 'string' && /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (!m) return false;
+  const y = +m[1], mo = +m[2], d = +m[3];
+  if (y < 1000 || mo < 1 || mo > 12 || d < 1) return false;
+  const t = new Date(0);
+  t.setUTCFullYear(y, mo - 1, d);
+  return t.getUTCFullYear() === y && t.getUTCMonth() === mo - 1 && t.getUTCDate() === d;
+}
+```
 
 ## Deriving the clock times of a performance day
 
@@ -102,7 +134,7 @@ Sort the ten instants ascending (two can be equal, as `half_hour` and `house_ope
 
 ### Turning wall-clock time into an instant (JavaScript)
 
-There is no built-in "parse in this zone" in browsers, so the page does this, and the game can copy it:
+There is no built-in "parse in this zone" in browsers, so the page does this (`schedule-core.js`), and the game can copy it:
 
 ```js
 // How far ahead of UTC the zone's wall clock is at instant t (milliseconds).

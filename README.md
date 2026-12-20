@@ -14,11 +14,37 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | --- | --- |
 | `schedule.json` | **The schedule itself. This is the file you edit.** |
 | `access.json` | The on/off switch for the 4-digit PIN. |
+| `edit.html`, `edit.js` | **The showtime editor** (see below). The easy way to change the schedule. |
 | `index.html`, `app.js`, `styles.css` | The schedule page. You should not need to touch these. |
+| `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
-## Adding or changing a performance
+## The easy way: the showtime editor
+
+Open https://jackscreations21.github.io/test555/edit.html (or press **Change showtimes** at the bottom of the schedule).
+Each performance has a date, a curtain time, a note and an "example" box, plus quick buttons:
+**1 hour earlier / later**, **Move to tomorrow**, **10 minutes from now** (handy for testing the game) and **Remove**.
+**Add a performance** adds a new one. You can also change the theater name, show title, time zone, intermission
+and call times there. The act lengths come from the show's recordings and are only shown, not changed.
+
+The editor checks everything with the same rules as the schedule page and tells you in plain words what to fix.
+Then save one of two ways:
+
+- **Save to the website**: needs a GitHub *fine-grained token* that you make once (the page walks you through it).
+  Give it access to **only the test555 repository** and only **Contents: Read and write**. The token is kept only in
+  that browser, sent only to GitHub, and never put in this repository or a web address. **Forget this token** removes it.
+  If the schedule was changed somewhere else after you opened the editor, it loads the newest copy, puts your
+  changes back on top, and asks you to check and save again.
+- **Save without a token**: shows the new file with a **Copy** button and a link to GitHub's own editor: select all, paste,
+  press **Commit changes**.
+
+Either way, the schedule page and the game pick up the change within about 10 minutes.
+
+The editor sits behind the same PIN as the schedule. **The PIN is only a casual lock**: anyone who guesses it can see
+the editor, but nobody can save without your token or your GitHub sign-in. That is the real protection.
+
+## Changing a performance by hand
 
 1. Open [`schedule.json` in the GitHub editor](https://github.com/Jackscreations21/test555/edit/main/schedule.json). (Or: open the file on github.com and press the pencil icon.)
 2. Find the `"performances"` list near the bottom. Each performance is one line inside the square brackets.
