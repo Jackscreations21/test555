@@ -105,18 +105,20 @@
   var sheets = [];     // all performances, soonest first
   var signature = '';
 
-  function perfCard(sheet, now) {
+  // o (optional): { idPrefix, heading } — the calendar's day panel gives each card its time as a heading.
+  function perfCard(sheet, now, o) {
+    o = o || {};
     var tz = S.timezone, p = sheet.p;
     // Compared on the day itself, so a daylight-saving change in between is handled.
     var sameZone = offsetMs(sheet.curtain, tz) === offsetMs(sheet.curtain, visitorTz);
     var live = now >= sheet.start && now < sheet.end;
     var k = rowNow(sheet, now);
     var card = el('article', 'perf' + (live ? ' is-live' : ''));
-    var hid = 'perf-' + p.id.replace(/[^a-zA-Z0-9-]/g, function (c) { return '_' + c.charCodeAt(0).toString(16) + '_'; });   // (one id per performance: "jan 9" and "jan_9" both made perf-jan_9)
+    var hid = (o.idPrefix || 'perf-') + p.id.replace(/[^a-zA-Z0-9-]/g, function (c) { return '_' + c.charCodeAt(0).toString(16) + '_'; });   // (one id per performance: "jan 9" and "jan_9" both made perf-jan_9)
     card.setAttribute('aria-labelledby', hid);
 
     var head = el('div', 'perf-head');
-    var h = el('h3', null, longDate(sheet.curtain, tz));
+    var h = el('h3', null, o.heading || longDate(sheet.curtain, tz));
     h.id = hid;
     head.appendChild(h);
     if (p.example === true) head.appendChild(el('span', 'stamp', 'Example'));
@@ -254,6 +256,109 @@
     $('tz-note').textContent = 'Theater time is ' + S.timezone.replace(/_/g, ' ') +
       (sameZone ? ', the same as yours.' : '. Your times are shown in ' + visitorTz.replace(/_/g, ' ') + '.');
     renderNow(now);
+    renderCalendar(now);
+  }
+
+  /* ---------- the calendar view ---------- */
+  var cal = CalendarCore;
+  var VIEW_KEY = 'schedule-view';
+  var calView = null;
+  var byDay = {};        // "YYYY-MM-DD" (theatre's date) -> sheets that day, soonest first
+  var lastNow = 0;
+  var picked = null;     // id of the chip that was clicked, to highlight its card
+
+  function theatreToday() { return cal.todayIn(S.timezone, Date.now()); }
+
+  function setView(v) {
+    var isCal = v !== 'list';
+    $('cal-view').hidden = !isCal;
+    $('list-view').hidden = isCal;
+    $('view-cal').setAttribute('aria-pressed', String(isCal));
+    $('view-list').setAttribute('aria-pressed', String(!isCal));
+    document.body.classList.toggle('wide', isCal);
+    try { localStorage.setItem(VIEW_KEY, isCal ? 'calendar' : 'list'); } catch (e) {}
+  }
+  $('view-cal').addEventListener('click', function () { setView('calendar'); });
+  $('view-list').addEventListener('click', function () { setView('list'); });
+
+  function calShows(date) {
+    return (byDay[date] || []).map(function (x) {
+      return { id: x.p.id, curtain: x.p.curtain, past: x.end <= lastNow, example: x.p.example === true };
+    });
+  }
+
+  function renderCalendar(now) {
+    lastNow = now;
+    if (!calView) return;
+    var had = calView.hasFocus();
+    calView.render();
+    if (had) calView.focusDate(calView.focused());
+    renderDetail(now);
+  }
+
+  function renderDetail(now) {
+    var box = $('cal-detail');
+    box.textContent = '';
+    var day = calView.getOpen();
+    if (!day) { box.appendChild(el('p', 'empty', 'Pick a day on the calendar to see its day sheet.')); return; }
+    var list = byDay[day] || [];
+    var h = el('h3', 'cal-detail-title', cal.dayLabel(day, { long: true }));
+    h.id = 'cal-detail-title';
+    box.appendChild(h);
+    if (!list.length) {
+      box.appendChild(el('p', 'cal-dark', 'No show this day. The theater is dark.'));
+      var next = sheets.filter(function (x) { return x.p.date > day; })[0];
+      if (next) {
+        var b = el('button', 'btn plain small', 'Next show: ' + cal.dayLabel(next.p.date) + ', ' + cal.clock12(next.p.curtain));
+        b.type = 'button';
+        b.addEventListener('click', function () { openDay(next.p.date, null, true); });
+        box.appendChild(b);
+      }
+      return;
+    }
+    box.appendChild(el('p', 'cal-detail-sub', list.length === 1 ? 'One show' : list.length + ' shows'));
+    list.forEach(function (x) {
+      var kind = cal.kindOf(x.p.curtain);
+      var card = perfCard(x, now, { idPrefix: 'day-', heading: cal.clock12(x.p.curtain) + ' · ' + (kind === 'matinee' ? 'Matinee' : 'Evening') });
+      card.classList.add('perf-' + kind);
+      if (x.end <= now) card.classList.add('is-over');
+      if (x.p.id === picked) card.classList.add('is-picked');
+      card.dataset.show = x.p.id;
+      box.appendChild(card);
+    });
+  }
+
+  function openDay(date, showId, moveFocus) {
+    picked = showId || null;
+    calView.setOpen(date);
+    var m = cal.monthOf(date), s = calView.shown();
+    if (m.y !== s.y || m.m !== s.m) calView.goTo(date);
+    renderCalendar(Date.now());
+    var n = (byDay[date] || []).length;
+    $('cal-status').textContent = cal.dayLabel(date, { long: true }) + ': ' + (n ? n + (n === 1 ? ' show' : ' shows') + ', day sheet below' : 'no show');
+    var box = $('cal-detail');
+    var target = picked ? box.querySelector('[data-show="' + CSS.escape(picked) + '"]') : null;
+    // On a narrow screen the day sheet is under the grid: bring it into view.
+    if (window.matchMedia('(max-width: 61.99rem)').matches || target) (target || box).scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (moveFocus) box.focus({ preventScroll: true });
+    else calView.focusDate(date);
+  }
+
+  function setupCalendar() {
+    byDay = {};
+    sheets.forEach(function (x) { (byDay[cal.dayOf(x.p)] = byDay[cal.dayOf(x.p)] || []).push(x); });
+    Object.keys(byDay).forEach(function (k) { byDay[k].sort(function (a, b) { return a.curtain - b.curtain; }); });
+    calView = CalendarView.make({
+      grid: $('cal-grid'), title: $('cal-title'), prev: $('cal-prev'), next: $('cal-next'), todayBtn: $('cal-today'),
+      today: theatreToday,
+      shows: calShows,
+      onOpen: function (date, e, showId) { openDay(date, showId, false); },
+      onMonth: function () { renderDetail(Date.now()); }
+    });
+    calView.setOpen(theatreToday());
+    var v = 'calendar';
+    try { v = localStorage.getItem(VIEW_KEY) || 'calendar'; } catch (e) {}
+    setView(v);
   }
 
   function tick() {
@@ -295,6 +400,7 @@
     $('example-note').hidden = !v.good.some(function (p) { return p.example === true; });
     $('status').hidden = true;
     $('content').hidden = false;
+    setupCalendar();
     tick();
     setInterval(tick, 1000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden) tick(); });

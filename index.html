@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
 <title>Theater Schedule</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
 <script>
   // Apply a saved theme choice before first paint.
@@ -62,14 +63,43 @@
       Entries stamped <span class="stamp">Example</span> are placeholders so the page has something to show.
       They are not real performances.
     </p>
-    <section aria-labelledby="upcoming-title">
-      <h2 id="upcoming-title" class="section-title">Upcoming performances</h2>
-      <div id="upcoming"></div>
+    <div class="view-bar" role="group" aria-label="Show the schedule as">
+      <button type="button" class="seg" id="view-cal" aria-pressed="true">Calendar</button>
+      <button type="button" class="seg" id="view-list" aria-pressed="false">List</button>
+    </div>
+
+    <section id="cal-view" class="cal-view" aria-labelledby="cal-title">
+      <div class="cal-layout">
+        <div class="cal-main">
+          <div class="cal-head">
+            <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month"><span aria-hidden="true">‹</span></button>
+            <h2 id="cal-title" class="cal-title" aria-live="polite">Calendar</h2>
+            <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
+            <button type="button" class="tool cal-todaybtn" id="cal-today">Today</button>
+          </div>
+          <p class="cal-key" aria-hidden="true">
+            <span class="chip chip-matinee"><b>2:00 pm</b><span class="chip-word">Matinee</span></span>
+            <span class="chip chip-evening"><b>7:30 pm</b><span class="chip-word">Evening</span></span>
+            <span class="cal-key-note">Times are theater time.</span>
+          </p>
+          <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title" aria-describedby="cal-help"></div>
+          <p class="sr-only" id="cal-status" role="status" aria-live="polite"></p>
+          <p class="hint small cal-help" id="cal-help">Click a day to see its day sheet. With the keyboard: arrow keys move between days, Enter opens one, Page Up and Page Down change month.</p>
+        </div>
+        <section id="cal-detail" class="cal-detail" aria-labelledby="cal-detail-title" tabindex="-1"></section>
+      </div>
     </section>
-    <details id="past-wrap" class="past" hidden>
-      <summary><span class="section-title" id="past-title">Past performances</span></summary>
-      <div id="past"></div>
-    </details>
+
+    <div id="list-view" class="list-view" hidden>
+      <section aria-labelledby="upcoming-title">
+        <h2 id="upcoming-title" class="section-title">Upcoming performances</h2>
+        <div id="upcoming"></div>
+      </section>
+      <details id="past-wrap" class="past" hidden>
+        <summary><span class="section-title" id="past-title">Past performances</span></summary>
+        <div id="past"></div>
+      </details>
+    </div>
   </div>
 </main>
 
@@ -84,6 +114,8 @@
 </footer>
 
 <script src="schedule-core.js"></script>
+<script src="calendar-core.js"></script>
+<script src="calendar-view.js"></script>
 <script src="pin-gate.js"></script>
 <script src="app.js"></script>
 </body>
