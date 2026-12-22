@@ -192,6 +192,7 @@
 
   /* ================= the page ================= */
 
+  var cal = root.CalendarCore;
   var $ = function (id) { return document.getElementById(id); };
   var visitorTz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
@@ -203,14 +204,37 @@
 
   var base = null;      // the schedule as last loaded or saved
   var baseText = '';    // its exact text
-  var draft = null;     // what is being edited
+  var draft = null;     // base with every unsaved change applied (always rebuilt, never edited directly)
   var busy = false;
+
+  // Unsaved changes: a list of small change records (calendar-core.js "changes"), oldest first,
+  // plus the show settings typed below the calendar. Undo removes one and re-applies the rest to base.
+  var ops = [];
+  var settings = {};    // settings path ("show.title") -> value typed
+  var book = null;      // every id seen or handed out this session (never handed out twice)
+
+  var view = null;      // the calendar (calendar-view.js)
+  var byDay = {};       // date -> the draft's shows that day
+  var selected = {};    // days picked for "many days at once" (date -> true)
+  var anchor = null;    // the last day picked, for Shift+click
+  var selectMode = false;
+  var moving = null;    // { id, label, curtain } while a show waits for its new date
+  var preview = null;   // a bulk change being previewed: { op, adds, removeIds, skipped, text }
+  var panelMsg = null;  // { text, bad } shown at the top of the day panel
+  var addOther = false; // "Add at another time" field open
 
   function el(tag, cls, text) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+  function button(label, cls, fk, fn) {
+    var b = el('button', cls || 'btn plain small', label);
+    b.type = 'button';
+    if (fk) b.dataset.fk = fk;
+    b.addEventListener('click', fn);
+    return b;
   }
 
   /* ---------- theme (same switch as the schedule page) ---------- */
@@ -290,14 +314,26 @@
     }
     $('status').hidden = true;
   }
+  // A line at the top of the day panel (and read out by screen readers).
+  function note(text, bad) {
+    panelMsg = text ? { text: text, bad: !!bad } : null;
+    $('ed-status').textContent = text || '';
+  }
 
-  /* ---------- formatting ---------- */
-  function fmt(t, tz, o) { o.timeZone = tz; return new Intl.DateTimeFormat(undefined, o).format(new Date(t)); }
-  function clock(t, tz) { return fmt(t, tz, { hour: 'numeric', minute: '2-digit' }); }
-  function longWhen(t, tz) { return fmt(t, tz, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) + ', ' + clock(t, tz); }
+  /* ---------- time ---------- */
   function tzOk() { return core.isTimeZone(draft.timezone); }
+  function tz() { return tzOk() ? draft.timezone : core.isTimeZone(base.timezone) ? base.timezone : 'UTC'; }
+  function theatreToday() { return cal.todayIn(tz(), Date.now()); }
+  function isOver(p) {
+    var s = draft.show || {};
+    var len = [s.act_one_minutes, s.intermission_minutes, s.act_two_minutes].every(core.isCount)
+      ? s.act_one_minutes + s.intermission_minutes + s.act_two_minutes : 0;
+    return core.wallToInstant(p.date, p.curtain, tz()) + len * MIN <= Date.now();
+  }
+  function kindWord(curtain) { return cal.kindOf(curtain) === 'matinee' ? 'Matinee' : 'Evening'; }
+  function common() { return cal.commonTimes(base.performances); }
 
-  /* ---------- the form ---------- */
+  /* ---------- show settings (theatre, title, time zone, intermission, calls) ---------- */
   var ZONES = ['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles',
     'America/Anchorage', 'Pacific/Honolulu', 'America/Toronto', 'Europe/London', 'Europe/Dublin', 'Europe/Paris',
     'Europe/Berlin', 'Australia/Sydney', 'UTC'];
@@ -314,6 +350,11 @@
     cast_last_arrival_minutes_before: 'Last cast arrival', half_hour_minutes_before: 'Half-hour call',
     house_opens_minutes_before: 'House opens', places_minutes_before: 'Places'
   };
+  function settingLabel(path) {
+    for (var i = 0; i < TOP.length; i++) if (TOP[i].path === path) return TOP[i].label.replace(/ \(minutes\)$/, '');
+    var k = path.replace(/^calls\./, '');
+    return CALL_LABELS[k] ? CALL_LABELS[k] + ' (minutes before curtain)' : path;
+  }
   var fieldMsgs = {};   // input id -> message element
 
   function getPath(o, path) { return path.split('.').reduce(function (x, k) { return isObj(x) ? x[k] : undefined; }, o); }
@@ -351,7 +392,15 @@
     return i;
   }
 
+  function setSetting(path, v) {
+    if (same(getPath(base, path), v)) delete settings[path]; else settings[path] = v;
+    rebuild();
+    render();
+  }
+  function applySettings(s) { Object.keys(settings).forEach(function (p) { setPath(s, p, clone(settings[p])); }); }
+
   function renderTop() {
+    fieldMsgs = {};
     var box = $('top-fields');
     box.textContent = '';
     if (!$('zones')) {
@@ -361,10 +410,10 @@
     }
     TOP.forEach(function (f) {
       var i = textInput(inputId(f.path), getPath(draft, f.path), { num: f.num });
+      i.dataset.fk = i.id;
       if (f.list) i.setAttribute('list', 'zones');
       i.addEventListener('input', function () {
-        setPath(draft, f.path, f.num ? numberFrom(i.value) : f.path === 'timezone' ? i.value.trim() : i.value);
-        refresh();
+        setSetting(f.path, f.num ? numberFrom(i.value) : f.path === 'timezone' ? i.value.trim() : i.value);
       });
       box.appendChild(field(f.label, i, f.help));
     });
@@ -382,159 +431,422 @@
     core.CALL_KEYS.forEach(function (k) {
       var path = 'calls.' + k;
       var i = textInput(inputId(path), getPath(draft, path), { num: true });
-      i.addEventListener('input', function () { setPath(draft, path, numberFrom(i.value)); refresh(); });
+      i.dataset.fk = i.id;
+      i.addEventListener('input', function () { setSetting(path, numberFrom(i.value)); });
       cbox.appendChild(field(CALL_LABELS[k] + ' (minutes before)', i));
     });
   }
 
-  var rows = [];   // per performance: { p, legend, info, msg, inputs }
+  /* ---------- the changes ---------- */
+  function rebuild() {
+    var r = cal.replay(base, ops);
+    ops = r.kept;
+    draft = r.schedule;
+    applySettings(draft);
+    var v = core.validate(draft);
+    byDay = cal.byDate(v.fatal.length ? [] : v.good);
+    return r.dropped;
+  }
+  function dirty() { return ops.length + Object.keys(settings).length > 0; }
 
-  function renderPerfs(focusIndex) {
-    var box = $('perfs');
-    box.textContent = '';
-    rows = [];
-    draft.performances.forEach(function (p, i) { rows.push(perfRow(p, i, box)); });
-    if (!draft.performances.length) box.appendChild(el('p', 'empty', 'No performances. The theater is dark until you add one.'));
-    if (focusIndex != null) {
-      var r = rows[Math.min(focusIndex, rows.length - 1)];
-      if (r && r.inputs.date) r.inputs.date.focus(); else $('add-perf').focus();
+  // Add a change to the list. A time change straight after another one to the same show (or straight
+  // after adding it) is folded into it, so "30 min later" pressed three times is one line.
+  function push(op) {
+    cal.opIds(op).forEach(book.claim);
+    var last = ops[ops.length - 1];
+    if (last && op.type === 'when' && last.type === 'add' && last.id === op.id) {
+      last.date = op.date; last.curtain = op.curtain;
+      last.text = 'Added ' + cal.perfLabel(last);
+      op = null;
+    } else if (last && op.type === 'note' && last.type === 'add' && last.id === op.id) {
+      if (op.note) last.note = op.note; else delete last.note;
+      op = null;
+    } else if (last && (op.type === 'when' || op.type === 'note') && last.type === op.type && last.id === op.id) {
+      ops.pop();
+      if (op.type === 'when') {
+        op = (op.date === last.was.date && op.curtain === last.was.curtain) ? null
+          : { type: 'when', id: op.id, date: op.date, curtain: op.curtain, was: last.was, text: cal.whenText(last.was, op.date, op.curtain) };
+      } else if (op.note === last.was) op = null;
+      else op.was = last.was;
     }
+    if (op) ops.push(op);
+    preview = null;
+    rebuild();
   }
 
-  function quick(label, fn) {
-    var b = el('button', 'btn plain small', label);
-    b.type = 'button';
-    b.addEventListener('click', fn);
-    return b;
+  // Do what a plan says, or show why not.
+  function act(res, okText) {
+    if (res.error) { note(res.error, true); render(); return false; }
+    push(res.op);
+    note((okText || res.op.text) + ' (not saved yet)');
+    render();
+    return true;
   }
 
-  function perfRow(p, i, box) {
-    var fs = el('fieldset', 'perf-edit');
-    var legend = el('legend');
-    fs.appendChild(legend);
-    var r = { p: p, i: i, legend: legend, inputs: {}, fs: fs };
-    var pre = 'p' + i + '-';
+  function undoAt(i) {
+    var gone = ops.splice(i, 1)[0];
+    preview = null;
+    var dropped = rebuild();
+    note('Undone: ' + gone.text + '.' + (dropped.length
+      ? ' Also undone, because it depended on that: ' + dropped.map(function (d) { return d.op.text; }).join('; ') + '.' : ''));
+    var left = $('changes').querySelectorAll('[data-fk^="undo-"]').length - 1 - dropped.length;
+    render();
+    var next = document.querySelector('[data-fk="undo-' + Math.min(i, left - 1) + '"]') || $('start-over');
+    next.focus();
+  }
+  function undoSetting(path) {
+    delete settings[path];
+    rebuild();
+    renderTop();
+    note('Undone: the change to ' + settingLabel(path) + '.');
+    render();
+    $('start-over').focus();
+  }
 
-    if (!isObj(p)) {
-      legend.textContent = 'Broken entry';
-      fs.appendChild(el('p', 'err', 'This entry is not a performance (it is not a { ... } block), so the schedule skips it. Remove it.'));
-      var rm0 = quick('Remove', function () { removeAt(i); });
-      var q0 = el('div', 'quick'); q0.appendChild(rm0); fs.appendChild(q0);
-      box.appendChild(fs);
-      return r;
-    }
-
-    var grid = el('div', 'ed-grid');
-    var d = textInput(pre + 'date', typeof p.date === 'string' ? p.date : '', { type: 'date' });
-    d.min = '1000-01-01';
-    var c = textInput(pre + 'curtain', typeof p.curtain === 'string' ? p.curtain : '', { type: 'time' });
-    c.step = 60;
-    var n = textInput(pre + 'note', typeof p.note === 'string' ? p.note : p.note === undefined ? '' : JSON.stringify(p.note));
-    grid.appendChild(field('Date', d));
-    grid.appendChild(field('Curtain time', c));
-    var nf = field('Note (shown on the schedule, optional)', n);
-    nf.classList.add('wide');
-    grid.appendChild(nf);
-    fs.appendChild(grid);
-
-    var ex = el('input'); ex.type = 'checkbox'; ex.id = pre + 'example'; ex.checked = p.example === true;
-    var exl = el('label', 'check');
-    exl.htmlFor = ex.id;
-    exl.appendChild(ex);
-    exl.appendChild(document.createTextNode(' Example only, not a real performance (the game ignores it)'));
-    fs.appendChild(exl);
-    var exErr = el('p', 'err'); exErr.id = ex.id + '-err'; fs.appendChild(exErr);
-    ex.setAttribute('aria-describedby', exErr.id);
-    fieldMsgs[ex.id] = exErr;
-
-    var idErr = el('p', 'err'); idErr.id = pre + 'id-err'; fs.appendChild(idErr);
-    r.idErr = idErr;
-    r.idFix = quick('Give it its own id', function () {
-      p.id = newId(p.date, p.curtain, [draft.performances, base.performances]);
-      refresh();
-      d.focus();
+  /* ---------- calendar ---------- */
+  function calShows(date) {
+    var list = (byDay[date] || []).map(function (p) {
+      return { id: p.id, curtain: p.curtain, past: isOver(p), example: p.example === true,
+        ghost: preview && preview.removeIds[p.id] ? 'remove' : undefined };
     });
-    r.idFix.hidden = true;
-    fs.appendChild(r.idFix);
+    if (preview) preview.adds.forEach(function (a) { if (a.date === date) list.push({ id: '', curtain: a.curtain, ghost: 'add' }); });
+    return list.sort(function (a, b) { return a.curtain < b.curtain ? -1 : 1; });
+  }
 
-    r.info = el('p', 'derived');
-    fs.appendChild(r.info);
+  function onOpen(date, e, showId) {
+    e = e || {};
+    if (moving && !e.fromToday) { moveTo(date); return; }
+    var multi = e.ctrlKey || e.metaKey || e.shiftKey;
+    if (!e.fromToday && (selectMode || multi)) {
+      if (e.shiftKey && anchor) {
+        var a = anchor < date ? anchor : date, b = anchor < date ? date : anchor;
+        for (var d = a; d <= b; d = core.addDays(d, 1)) selected[d] = true;
+      } else {
+        if (selected[date]) delete selected[date]; else selected[date] = true;
+        anchor = date;
+      }
+      note('');
+      render();
+      return;
+    }
+    selected = {}; anchor = date;
+    view.setOpen(date);
+    addOther = false;
+    note('');
+    render();
+    if (window.matchMedia('(max-width: 61.99rem)').matches) $('day-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    if (showId) {
+      var t = document.querySelector('[data-fk="time-' + CSS.escape(showId) + '"]');
+      if (t) t.focus();
+    }
+  }
 
+  function render() {
+    var active = document.activeElement;
+    var fk = active && active.dataset ? active.dataset.fk : null;
+    var inGrid = view.hasFocus();
+    var inPanel = $('day-panel').contains(active);
+    view.render();
+    renderPanel();
+    renderMove();
+    refresh();
+    if (inGrid) view.focusDate(view.focused());
+    else if (fk && document.activeElement !== active) {
+      var n = document.querySelector('[data-fk="' + CSS.escape(fk) + '"]');
+      if (n) n.focus(); else if (inPanel) $('day-panel').focus();
+    } else if (inPanel && !$('day-panel').contains(document.activeElement)) $('day-panel').focus();
+  }
+
+  /* ---------- the day panel ---------- */
+  function renderPanel() {
+    var box = $('day-panel');
+    box.textContent = '';
+    var dates = Object.keys(selected).sort();
+    if (dates.length) { selectionPanel(box, dates); return; }
+    var day = view.getOpen();
+    var h = el('h3', 'cal-detail-title', cal.dayLabel(day, { long: true }));
+    h.id = 'day-title';
+    if (day === theatreToday()) h.appendChild(el('span', 'today-pill', 'Today'));
+    box.appendChild(h);
+    paintMsg(box);
+    var list = byDay[day] || [];
+    box.appendChild(el('p', 'cal-detail-sub', list.length ? (list.length === 1 ? 'One show' : list.length + ' shows') + ' on this day' : 'No shows on this day.'));
+    list.forEach(function (p) { box.appendChild(showEditor(p)); });
+
+    var add = el('div', 'add-box');
+    add.appendChild(el('h4', null, list.length ? 'Add another show this day' : 'Add a show this day'));
+    var c = common();
     var q = el('div', 'quick');
-    q.appendChild(quick('1 hour earlier', function () { shift(r, -60); }));
-    q.appendChild(quick('1 hour later', function () { shift(r, 60); }));
-    q.appendChild(quick('Move to tomorrow', function () { tomorrow(r); }));
-    q.appendChild(quick('10 minutes from now', function () { soon(r); }));
-    var rm = quick('Remove', function () { removeAt(i); });
-    rm.classList.add('danger');
-    q.appendChild(rm);
-    fs.appendChild(q);
-    r.msg = el('p', 'hint row-msg');
-    r.msg.setAttribute('role', 'status');
-    fs.appendChild(r.msg);
-
-    d.addEventListener('input', function () { p.date = d.value; r.msg.textContent = ''; refresh(); });
-    c.addEventListener('input', function () { p.curtain = c.value.slice(0, 5); r.msg.textContent = ''; refresh(); });
-    n.addEventListener('input', function () { if (n.value === '') delete p.note; else p.note = n.value; refresh(); });
-    ex.addEventListener('change', function () { if (ex.checked) p.example = true; else delete p.example; refresh(); });
-
-    r.inputs = { date: d, curtain: c, note: n, example: ex };
-    box.appendChild(fs);
-    return r;
+    q.appendChild(button('Add evening (' + cal.clock12(c.evening) + ')', 'btn small', 'add-eve', function () { act(cal.planAdd(draft, day, c.evening, book.taken)); }));
+    q.appendChild(button('Add matinee (' + cal.clock12(c.matinee) + ')', 'btn small', 'add-mat', function () { act(cal.planAdd(draft, day, c.matinee, book.taken)); }));
+    q.appendChild(button('Add at another time', 'btn plain small', 'add-other', function () {
+      addOther = true; render();
+      var t = $('add-time'); if (t) t.focus();
+    }));
+    add.appendChild(q);
+    if (addOther) {
+      var row = el('div', 'inline-form');
+      var t = textInput('add-time', '', { type: 'time' });
+      t.step = 60;
+      t.dataset.fk = 'add-time';
+      row.appendChild(field('Curtain time', t));
+      var go = function () {
+        if (!core.isCurtain(t.value.slice(0, 5))) { note('Type a time first, for example 8:00 pm.', true); render(); return; }
+        if (act(cal.planAdd(draft, day, t.value.slice(0, 5), book.taken))) addOther = false, render();
+      };
+      t.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+      row.appendChild(button('Add', 'btn small', 'add-time-go', go));
+      row.appendChild(button('Cancel', 'btn plain small', 'add-time-cancel', function () { addOther = false; render(); $('day-panel').focus(); }));
+      add.appendChild(row);
+    }
+    box.appendChild(add);
+    if (list.length) {
+      var dark = button('Make this a dark day (remove ' + (list.length === 1 ? 'its show' : 'all ' + list.length + ' shows') + ')', 'btn small danger', 'dark',
+        function () { act(cal.planDarkDay(draft, day)); });
+      var dd = el('div', 'quick dark-row'); dd.appendChild(dark); box.appendChild(dd);
+    }
   }
 
-  function setWhen(r, w) {
-    r.p.date = w.date; r.p.curtain = w.curtain;
-    r.inputs.date.value = w.date; r.inputs.curtain.value = w.curtain;
-    refresh();
-  }
-  function needTz(r) {
-    if (tzOk()) return true;
-    r.msg.textContent = 'Fix the time zone (under “The theater and the show”) first.';
-    return false;
-  }
-  function shift(r, minutes) {
-    if (!needTz(r)) return;
-    if (!core.isRealDate(r.p.date) || !core.isCurtain(r.p.curtain)) { r.msg.textContent = 'Pick a date and a curtain time first.'; return; }
-    var t = core.wallToInstant(r.p.date, r.p.curtain, draft.timezone) + minutes * MIN;
-    var w = core.instantToWall(t, draft.timezone);
-    setWhen(r, w);
-    r.msg.textContent = 'Moved to ' + longWhen(t, draft.timezone) + ' (not saved yet).';
-  }
-  function tomorrow(r) {
-    if (!needTz(r)) return;
-    var today = core.instantToWall(Date.now(), draft.timezone).date;
-    var w = { date: core.addDays(today, 1), curtain: core.isCurtain(r.p.curtain) ? r.p.curtain : '19:30' };
-    setWhen(r, w);
-    r.msg.textContent = 'Moved to tomorrow, ' + longWhen(core.wallToInstant(w.date, w.curtain, draft.timezone), draft.timezone) + ' (not saved yet).';
-  }
-  function soon(r) {
-    if (!needTz(r)) return;
-    var t = Math.ceil((Date.now() + 10 * MIN) / MIN) * MIN;
-    setWhen(r, core.instantToWall(t, draft.timezone));
-    r.msg.textContent = 'Curtain set to ' + clock(t, draft.timezone) + ' theater time, 10 minutes from now (not saved yet). ' +
-      'Save straight away: it takes GitHub a minute or two to publish, and the crew and cast calls will already have passed, so the game starts part-way through the day.';
-  }
-  function removeAt(i) {
-    draft.performances.splice(i, 1);
-    renderPerfs(i);
-    refresh();
-    say('Performance removed (not saved yet). “Undo all my changes” brings it back.', 'ok');
+  function paintMsg(box) {
+    if (!panelMsg) return;
+    box.appendChild(el('p', 'panel-msg' + (panelMsg.bad ? ' bad' : ''), panelMsg.text));
   }
 
-  $('add-perf').addEventListener('click', function () {
-    var date = tzOk() ? core.addDays(core.instantToWall(Date.now(), draft.timezone).date, 1) : '';
-    var p = { id: newId(date, '19:30', [draft.performances, base.performances]), date: date, curtain: '19:30' };
-    draft.performances.push(p);
-    renderPerfs(draft.performances.length - 1);
-    refresh();
-    say('A performance was added for tomorrow at 19:30. Change its date and time above (not saved yet).', 'ok');
+  function safeId(id) { return id.replace(/[^a-zA-Z0-9-]/g, '_'); }
+
+  function showEditor(p) {
+    var kind = cal.kindOf(p.curtain);
+    var box = el('div', 'show-edit show-' + kind);
+    var h = el('h4');
+    h.appendChild(el('span', 'kind-tag kind-' + kind, kindWord(p.curtain)));
+    h.appendChild(document.createTextNode(' ' + cal.clock12(p.curtain)));
+    if (p.example === true) { h.appendChild(document.createTextNode(' ')); h.appendChild(el('span', 'stamp', 'Example')); }
+    if (isOver(p)) h.appendChild(el('span', 'over-tag', 'already over'));
+    box.appendChild(h);
+
+    var sid = safeId(p.id);
+    var row = el('div', 'time-row');
+    var t = textInput('tm-' + sid, p.curtain, { type: 'time' });
+    t.step = 60;
+    t.dataset.fk = 'time-' + p.id;
+    t.addEventListener('change', function () {
+      var v = t.value.slice(0, 5);
+      if (!core.isCurtain(v) || v === p.curtain) return;
+      act(cal.planWhen(draft, p.id, p.date, v));
+    });
+    row.appendChild(field('Curtain time', t));
+    var q = el('div', 'quick');
+    q.appendChild(button('30 min earlier', 'btn plain small', 'earlier-' + p.id, function () { act(cal.planShift(draft, p.id, -30)); }));
+    q.appendChild(button('30 min later', 'btn plain small', 'later-' + p.id, function () { act(cal.planShift(draft, p.id, 30)); }));
+    row.appendChild(q);
+    box.appendChild(row);
+
+    var n = textInput('nt-' + sid, typeof p.note === 'string' ? p.note : '');
+    n.dataset.fk = 'note-' + p.id;
+    n.placeholder = 'For example: Opening night';
+    n.addEventListener('change', function () { act(cal.planNote(draft, p.id, n.value)); });
+    n.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); n.blur(); n.focus(); } });
+    box.appendChild(field('Note (shown on the schedule, optional)', n));
+
+    var a = el('div', 'quick');
+    a.appendChild(button('Move to another date', 'btn plain small', 'move-' + p.id, function () {
+      moving = { id: p.id, label: cal.perfLabel(p), curtain: p.curtain };
+      note('');
+      render();
+      var mv = $('move-date'); if (mv) mv.focus();
+    }));
+    var rm = button('Remove', 'btn plain small danger', 'remove-' + p.id, function () { act(cal.planRemove(draft, p.id)); });
+    a.appendChild(rm);
+    box.appendChild(a);
+    return box;
+  }
+
+  /* ---------- moving a show ---------- */
+  function renderMove() {
+    var b = $('move-banner');
+    b.hidden = !moving;
+    b.textContent = '';
+    if (!moving) return;
+    b.appendChild(el('p', null, 'Moving the ' + moving.label + ' show. Click its new date on the calendar, or pick it here:'));
+    var row = el('div', 'inline-form');
+    var d = textInput('move-date', '', { type: 'date' });
+    d.dataset.fk = 'move-date';
+    row.appendChild(field('New date', d));
+    row.appendChild(button('Move it', 'btn small', 'move-go', function () {
+      if (!core.isRealDate(d.value)) { note('Pick the new date first.', true); render(); return; }
+      moveTo(d.value);
+    }));
+    row.appendChild(button('Cancel', 'btn plain small', 'move-cancel', cancelMove));
+    b.appendChild(row);
+    if (panelMsg && panelMsg.bad) b.appendChild(el('p', 'panel-msg bad', panelMsg.text));
+  }
+  function moveTo(date) {
+    var p = cal.find(draft, moving.id);
+    if (!p) { moving = null; render(); return; }
+    var res = cal.planWhen(draft, p.id, date, p.curtain);
+    if (res.error) { note(res.error, true); render(); return; }
+    moving = null;
+    selected = {};
+    view.setOpen(date);
+    var m = cal.monthOf(date), s = view.shown();
+    if (m.y !== s.y || m.m !== s.m) view.goTo(date);
+    act(res);
+    var t = document.querySelector('[data-fk="time-' + CSS.escape(p.id) + '"]');
+    if (t) t.focus();
+  }
+  function cancelMove() { moving = null; note(''); render(); $('day-panel').focus(); }
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && moving) { e.preventDefault(); cancelMove(); }
   });
 
-  $('start-over').addEventListener('click', function () {
-    draft = clone(base);
-    say('', '');
-    renderAll();
+  /* ---------- several days picked ---------- */
+  function selectionPanel(box, dates) {
+    var h = el('h3', 'cal-detail-title', dates.length === 1 ? '1 day picked' : dates.length + ' days picked');
+    h.id = 'day-title';
+    box.appendChild(h);
+    var shown = dates.slice(0, 8).map(function (d) { return cal.dayLabel(d); }).join(', ') + (dates.length > 8 ? ' and ' + (dates.length - 8) + ' more' : '');
+    box.appendChild(el('p', 'cal-detail-sub', shown));
+    paintMsg(box);
+    var c = common();
+    function addRow(label, curtain, fk) {
+      var res = cal.planSelectionAdd(draft, dates, curtain, book.taken);
+      var wrap = el('div', 'sel-row');
+      var b = button(label, 'btn small', fk, function () { act(cal.planSelectionAdd(draft, dates, curtain, book.taken)); });
+      b.disabled = !!res.error;
+      wrap.appendChild(b);
+      wrap.appendChild(el('p', 'hint small', res.error ? res.error
+        : 'Adds ' + res.adds.length + (res.adds.length === 1 ? ' show' : ' shows') +
+          (res.skipped.length ? '; skips ' + res.skipped.map(function (x) { return cal.dayLabel(x.date); }).join(', ') + ' (already ' + cal.clock12(curtain) + ')' : '') + '.'));
+      box.appendChild(wrap);
+    }
+    addRow('Add evening (' + cal.clock12(c.evening) + ') to each', c.evening, 'sel-eve');
+    addRow('Add matinee (' + cal.clock12(c.matinee) + ') to each', c.matinee, 'sel-mat');
+
+    var row = el('div', 'inline-form');
+    var t = textInput('sel-time', '', { type: 'time' });
+    t.step = 60; t.dataset.fk = 'sel-time';
+    row.appendChild(field('Another time', t));
+    row.appendChild(button('Add at this time to each', 'btn plain small', 'sel-other', function () {
+      if (!core.isCurtain(t.value.slice(0, 5))) { note('Type a time first.', true); render(); return; }
+      act(cal.planSelectionAdd(draft, dates, t.value.slice(0, 5), book.taken));
+    }));
+    box.appendChild(row);
+
+    var rem = cal.planSelectionRemove(draft, dates);
+    var rw = el('div', 'sel-row');
+    var rb = button('Remove every show on these days', 'btn small danger', 'sel-remove', function () { act(cal.planSelectionRemove(draft, dates)); });
+    rb.disabled = !!rem.error;
+    rw.appendChild(rb);
+    rw.appendChild(el('p', 'hint small', rem.error ? rem.error : 'Removes ' + rem.removes.length + (rem.removes.length === 1 ? ' show: ' : ' shows: ') +
+      rem.removes.map(function (p) { return cal.dayLabel(p.date) + ' ' + cal.clock12(p.curtain); }).join(', ') + '.'));
+    box.appendChild(rw);
+    var cq = el('div', 'quick');
+    cq.appendChild(button('Clear the picked days', 'btn plain small', 'sel-clear', function () { selected = {}; note(''); render(); view.focusDate(view.focused()); }));
+    box.appendChild(cq);
+  }
+
+  $('select-mode').addEventListener('click', function () {
+    selectMode = !selectMode;
+    this.setAttribute('aria-pressed', String(selectMode));
+    if (!selectMode) selected = {};
+    note(selectMode ? 'Picking days: click (or press Enter on) each day you want, then choose what to do in the panel.' : '');
+    render();
+  });
+
+  /* ---------- many days at once ---------- */
+  function fillBulkDefaults() {
+    var days = $('ba-days');
+    days.textContent = '';
+    cal.DAY_SHORT.forEach(function (d, i) {
+      var l = el('label', 'daybox');
+      var c = el('input'); c.type = 'checkbox'; c.value = String(i); c.id = 'ba-d' + i;
+      l.appendChild(c);
+      l.appendChild(el('span', null, d));
+      l.title = cal.DAY_LONG[i];
+      c.setAttribute('aria-label', cal.DAY_LONG[i]);
+      days.appendChild(l);
+    });
+    var sel = $('bm-day');
+    sel.textContent = '';
+    cal.DAY_LONG.forEach(function (d, i) { var o = el('option', null, d + 's'); o.value = String(i); sel.appendChild(o); });
+    sel.value = '6';
+    $('ba-time').value = common().evening;
+  }
+  function showPreview(res) {
+    var box = $('bulk-preview');
+    box.hidden = false;
+    box.textContent = '';
+    if (res.error) {
+      preview = null;
+      box.className = 'preview notice bad';
+      box.appendChild(el('p', null, res.error));
+      render();
+      box.focus();
+      return;
+    }
+    var removeIds = {};
+    (res.removes || []).forEach(function (p) { removeIds[p.id] = true; });
+    preview = { op: res.op, adds: res.adds || [], removeIds: removeIds };
+    box.className = 'preview';
+    box.appendChild(el('h3', null, 'Preview: nothing has changed yet'));
+    box.appendChild(el('p', 'preview-what', res.op.text + '.'));
+    function list(title, items, cls) {
+      if (!items.length) return;
+      box.appendChild(el('p', 'preview-head ' + cls, title));
+      var ul = el('ul', 'preview-list');
+      items.forEach(function (t) { ul.appendChild(el('li', null, t)); });
+      box.appendChild(ul);
+    }
+    list('Will add ' + preview.adds.length + (preview.adds.length === 1 ? ' show:' : ' shows:'),
+      preview.adds.map(function (a) { return cal.dayLabel(a.date, { year: true }) + ', ' + cal.clock12(a.curtain) + ' ' + cal.kindOf(a.curtain); }), 'is-add');
+    list('Will remove ' + (res.removes || []).length + ((res.removes || []).length === 1 ? ' show:' : ' shows:'),
+      (res.removes || []).map(function (p) { return cal.dayLabel(p.date, { year: true }) + ', ' + cal.clock12(p.curtain) + ' ' + cal.kindOf(p.curtain); }), 'is-remove');
+    list('Left alone (already a show at that time):', (res.skipped || []).map(function (x) { return cal.dayLabel(x.date, { year: true }); }), 'is-skip');
+    box.appendChild(el('p', 'hint small', 'On the calendar, new shows have a dashed green outline and shows to be removed are crossed out.'));
+    var q = el('div', 'quick');
+    q.appendChild(button('Apply these changes', 'btn', 'preview-apply', function () {
+      var op = preview.op;
+      box.hidden = true;
+      act({ op: op });
+      $('bulk-title').scrollIntoView({ block: 'nearest' });
+      $('changes').scrollIntoView({ block: 'nearest' });
+    }));
+    q.appendChild(button('Cancel', 'btn plain', 'preview-cancel', function () { preview = null; box.hidden = true; render(); }));
+    box.appendChild(q);
+    // Show the month of the first change, so the marks are visible.
+    var first = (preview.adds[0] && preview.adds[0].date) || ((res.removes || [])[0] || {}).date;
+    if (first) {
+      var all = preview.adds.map(function (a) { return a.date; }).concat((res.removes || []).map(function (p) { return p.date; })).sort();
+      var s = view.shown(), visible = all.some(function (d) { var m = cal.monthOf(d); return m.y === s.y && m.m === s.m; });
+      if (!visible) view.goTo(all[0]);
+    }
+    render();
+    box.focus();
+  }
+  $('bulk-add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var days = Array.prototype.filter.call($('ba-days').querySelectorAll('input'), function (c) { return c.checked; }).map(function (c) { return +c.value; });
+    showPreview(cal.planBulkAdd(draft, { curtain: $('ba-time').value.slice(0, 5), weekdays: days, from: $('ba-from').value, to: $('ba-to').value }, book.taken));
+  });
+  $('bulk-range').addEventListener('submit', function (e) {
+    e.preventDefault();
+    showPreview(cal.planRemoveRange(draft, $('br-from').value, $('br-to').value));
+  });
+  $('bulk-mat').addEventListener('submit', function (e) {
+    e.preventDefault();
+    showPreview(cal.planRemoveMatinees(draft, +$('bm-day').value));
+  });
+  $('soon-btn').addEventListener('click', function () {
+    if (!tzOk()) { note('Fix the time zone under “Show settings” first.', true); render(); return; }
+    var t = Math.ceil((Date.now() + 10 * MIN) / MIN) * MIN;
+    var w = core.instantToWall(t, draft.timezone);
+    var res = cal.planAdd(draft, w.date, w.curtain, book.taken, 'Test show');
+    if (res.error) { note(res.error, true); render(); return; }
+    selected = {};
+    view.setOpen(w.date);
+    view.goTo(w.date);
+    act(res);
+    $('day-panel').scrollIntoView({ block: 'nearest' });
   });
 
   /* ---------- checking ---------- */
@@ -543,19 +855,16 @@
     input.setAttribute('aria-invalid', text ? 'true' : 'false');
     if (fieldMsgs[input.id]) fieldMsgs[input.id].textContent = text || '';
   }
-
-  // Returns [{ id, text }] of everything that blocks saving.
+  // Everything that blocks saving: [{ input, text }].
   function check() {
     var problems = [];
     function bad(input, text) { setErr(input, text); if (text) problems.push({ input: input, text: text }); }
-
     var tops = core.topProblems(draft);
     var byField = {};
     tops.forEach(function (x) { byField[x.field] = x.text; });
     TOP.forEach(function (f) { bad($(inputId(f.path)), byField[f.path] ? f.bad : ''); });
     core.CALL_KEYS.forEach(function (k) {
-      var id = inputId('calls.' + k);
-      bad($(id), byField['calls.' + k] ? 'A whole number of minutes, 0 or more.' : '');
+      bad($(inputId('calls.' + k)), byField['calls.' + k] ? 'A whole number of minutes, 0 or more.' : '');
     });
     var c = draft.calls || {};
     if (core.isCount(c.cast_first_arrival_minutes_before) && core.isCount(c.cast_last_arrival_minutes_before) &&
@@ -565,66 +874,30 @@
     ['version', 'show', 'calls', 'show.act_one_minutes', 'show.act_two_minutes', 'performances', ''].forEach(function (k) {
       if (byField[k]) problems.push({ input: null, text: byField[k] + ' Fix this in GitHub’s editor.' });
     });
-
-    var seen = Object.create(null);
-    rows.forEach(function (r, i) {
-      var p = r.p;
-      var why = core.performanceProblem(p, seen);
-      if (!why) seen[p.id] = true;
-      if (!isObj(p)) { problems.push({ input: null, text: 'Performance ' + (i + 1) + ' is a broken entry. Remove it.' }); return; }
-      var name = core.isRealDate(p.date) ? dayShort(p.date) : 'Performance ' + (i + 1);
-      function rbad(input, text) { setErr(input, text); if (text) problems.push({ input: input, text: name + ': ' + text }); }
-      rbad(r.inputs.date, core.isRealDate(p.date) ? '' : 'Pick a real date.');
-      rbad(r.inputs.curtain, core.isCurtain(p.curtain) ? '' : 'Pick a curtain time.');
-      rbad(r.inputs.note, core.isNoteOk(p.note) ? '' : 'This note is not plain text. Retype it, or clear it.');
-      rbad(r.inputs.example, core.isExampleOk(p.example) ? '' : 'Tick or untick this box to fix it.');
-      var idText = why && why.field === 'id'
-        ? (typeof p.id === 'string' && p.id ? 'Another performance uses the same id (“' + p.id + '”), so the schedule would skip this one.' : 'This performance has no id, so the schedule would skip it.')
-        : '';
-      r.idErr.textContent = idText;
-      r.idFix.hidden = !idText;
-      if (idText) problems.push({ input: r.idFix, text: name + ': ' + idText });
-    });
-
-    // The schedule page's own verdict must agree: nothing refused, nothing skipped.
+    // The schedule page's own verdict must agree: nothing refused, nothing skipped, no warnings.
     var v = core.validate(draft);
-    if (!problems.length && (v.fatal.length || v.skipped.length)) {
+    if (!problems.length && (v.fatal.length || v.warn.length)) {
       (v.fatal.length ? v.fatal : v.warn).forEach(function (t) { problems.push({ input: null, text: t }); });
     }
     return problems;
   }
 
-  function paintRow(r, i) {
-    var p = r.p;
-    if (!isObj(p)) return;
-    var tz = draft.timezone;
-    var good = tzOk() && core.isRealDate(p.date) && core.isCurtain(p.curtain);
-    r.legend.textContent = good ? longWhen(core.wallToInstant(p.date, p.curtain, tz), tz) : 'Performance ' + (i + 1) + ' (pick a date and time)';
-    if (p.example === true) { r.legend.appendChild(document.createTextNode(' ')); r.legend.appendChild(el('span', 'stamp', 'Example')); }
-    r.info.textContent = '';
-    if (!good) return;
-    var cur = core.wallToInstant(p.date, p.curtain, tz);
-    var c = draft.calls || {}, s = draft.show || {};
-    var parts = [];
-    if (core.isCount(c.crew_call_minutes_before)) parts.push('Crew call ' + clock(cur - c.crew_call_minutes_before * MIN, tz));
-    parts.push('curtain ' + clock(cur, tz));
-    var len = [s.act_one_minutes, s.intermission_minutes, s.act_two_minutes];
-    var end = null;
-    if (len.every(core.isCount)) { end = cur + (len[0] + len[1] + len[2]) * MIN; parts.push('final curtain ' + clock(end, tz)); }
-    var text = parts.join(' · ') + ' (theater time).';
-    if (core.offsetMs(cur, tz) !== core.offsetMs(cur, visitorTz)) {
-      text += ' Your time: ' + fmt(cur, visitorTz, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' }) + '.';
-    }
-    var now = Date.now();
-    var start = core.isCount(c.crew_call_minutes_before) ? cur - c.crew_call_minutes_before * MIN : cur;
-    if (end !== null && now >= end) text += ' This one is already over.';
-    else if (now >= start) text += ' This performance day is happening now.';
-    r.info.textContent = text;
-  }
-
-  var lastChanges = [];
   function refresh() {
-    rows.forEach(paintRow);
+    // Broken entries in the file (the schedule page skips them).
+    var v = core.validate(draft);
+    var bk = $('broken');
+    bk.textContent = '';
+    bk.hidden = !v.skipped.length;
+    if (v.skipped.length) {
+      bk.appendChild(el('p', null, v.skipped.length + (v.skipped.length === 1 ? ' entry' : ' entries') + ' in the file cannot be used, so the schedule skips ' + (v.skipped.length === 1 ? 'it' : 'them') + ':'));
+      var bu = el('ul');
+      v.warn.filter(function (t) { return /skipped/.test(t); }).forEach(function (t) { bu.appendChild(el('li', null, t)); });
+      bk.appendChild(bu);
+      bk.appendChild(button('Remove the broken entries', 'btn small', 'drop-broken', function () {
+        act({ op: { type: 'dropBroken', text: 'Removed ' + v.skipped.length + ' broken ' + (v.skipped.length === 1 ? 'entry' : 'entries') } });
+      }));
+    }
+
     var problems = check();
     var box = $('problems');
     box.textContent = '';
@@ -636,41 +909,70 @@
         var li = el('li');
         if (x.input && x.input.id) {
           var a = el('a', null, x.text); a.href = '#' + x.input.id;
-          a.addEventListener('click', function (e) { e.preventDefault(); x.input.focus(); });
+          a.addEventListener('click', function (e) { e.preventDefault(); $('settings').open = true; x.input.focus(); });
           li.appendChild(a);
-        } else if (x.input) {
-          var b = el('button', 'linkish', x.text); b.type = 'button';
-          b.addEventListener('click', function () { x.input.focus(); });
-          li.appendChild(b);
         } else li.textContent = x.text;
         ul.appendChild(li);
       });
       box.appendChild(ul);
+      if (problems.some(function (x) { return x.input; })) $('settings').open = true;
     }
-    lastChanges = changes(base, draft);
+
+    // The running list of unsaved changes, each with Undo.
     var cb = $('changes');
     cb.textContent = '';
-    if (!lastChanges.length) cb.appendChild(el('p', 'hint', 'No changes yet.'));
+    var n = ops.length + Object.keys(settings).length;
+    if (!n) cb.appendChild(el('p', 'hint', 'No unsaved changes. The calendar matches the website.'));
     else {
-      cb.appendChild(el('p', null, 'Your changes (not saved yet):'));
-      var cl = el('ul');
-      lastChanges.forEach(function (c) { cl.appendChild(el('li', null, c.long)); });
-      cb.appendChild(cl);
+      cb.appendChild(el('p', null, n === 1 ? 'One change, not saved yet:' : n + ' changes, not saved yet:'));
+      var ol = el('ol', 'change-list');
+      ops.forEach(function (op, i) {
+        var li = el('li');
+        li.appendChild(el('span', 'change-text', op.text));
+        var u = button('Undo', 'btn plain small', 'undo-' + i, function () { undoAt(i); });
+        u.setAttribute('aria-label', 'Undo: ' + op.text);
+        li.appendChild(u);
+        ol.appendChild(li);
+      });
+      Object.keys(settings).forEach(function (path) {
+        var li = el('li');
+        var val = settings[path];
+        li.appendChild(el('span', 'change-text', 'Changed ' + settingLabel(path) + ' to ' + (typeof val === 'string' ? '“' + val + '”' : String(val))));
+        var u = button('Undo', 'btn plain small', 'undo-setting-' + path, function () { undoSetting(path); });
+        u.setAttribute('aria-label', 'Undo the change to ' + settingLabel(path));
+        li.appendChild(u);
+        ol.appendChild(li);
+      });
+      cb.appendChild(ol);
     }
+    $('start-over').disabled = !n;
+    $('unsaved-bar').hidden = !n;
+    document.body.classList.toggle('has-bar', !!n);
+    $('unsaved-count').textContent = n === 1 ? '1 unsaved change' : n + ' unsaved changes';
+    $('tz-help').textContent = 'Times are theater time (' + tz().replace(/_/g, ' ') + ').';
     if (!$('manual').hidden) $('file-text').value = fileText(draft);
     return problems;
   }
 
-  function renderAll() {
-    fieldMsgs = {};
+  $('start-over').addEventListener('click', function () {
+    if (!dirty()) return;
+    if (!window.confirm('Throw away all ' + (ops.length + Object.keys(settings).length) + ' unsaved changes? The calendar goes back to what the website has now.')) return;
+    ops = []; settings = {}; preview = null; moving = null; selected = {};
+    $('bulk-preview').hidden = true;
+    rebuild();
     renderTop();
-    renderPerfs();
-    $('tz-help').textContent = tzOk()
-      ? 'Dates and times are theater time (' + draft.timezone.replace(/_/g, ' ') + '). ' +
-        '“10 minutes from now” is handy for testing the game.'
-      : 'Dates and times are theater time.';
-    refresh();
-  }
+    note('All unsaved changes were thrown away.');
+    say('', '');
+    render();
+  });
+  $('undo-last').addEventListener('click', function () {
+    if (ops.length) undoAt(ops.length - 1);
+    else { var k = Object.keys(settings); if (k.length) undoSetting(k[k.length - 1]); }
+  });
+  $('go-save').addEventListener('click', function () {
+    $('save-title').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    $('save-title').focus({ preventScroll: true });
+  });
 
   /* ---------- saving to GitHub ---------- */
   function setBusy(b) {
@@ -680,17 +982,21 @@
   }
   function firstProblem(problems) {
     var x = problems.filter(function (y) { return y.input; })[0];
-    if (x) x.input.focus(); else $('problems').scrollIntoView({ block: 'center' });
+    if (x) { $('settings').open = true; x.input.focus(); } else $('problems').scrollIntoView({ block: 'center' });
   }
 
+  // Someone saved a newer schedule elsewhere: load it and put the unsaved changes back on top.
   function conflict(remoteText, remote) {
     if (!isObj(remote) || !Array.isArray(remote.performances)) throw { kind: 'remote-broken' };
-    var merged = merge(base, draft, remote);
     base = remote; baseText = remoteText;
-    draft = merged;
-    renderAll();
+    book.see(remote.performances);
+    var dropped = rebuild();
+    renderTop();
+    render();
     say('Not saved: the schedule on GitHub was changed after you opened this page (perhaps in another tab or on another device). ' +
-      'The newest copy is now loaded, with your changes put back on top of it. Check the performances above, then press “Save to the website” again.', 'bad');
+      'The newest copy is now loaded, with your changes put back on top of it.' +
+      (dropped.length ? ' These no longer fit and were left out: ' + dropped.map(function (d) { return d.op.text + ' (' + d.why.replace(/\.$/, '') + ')'; }).join('; ') + '.' : '') +
+      ' Check the calendar, then press “Save to the website” again.', 'bad');
   }
 
   function readRemote(res) {
@@ -722,7 +1028,8 @@
     }
     var problems = refresh();
     if (problems.length) { say('Not saved yet: fix the items listed above first.', 'bad'); firstProblem(problems); return; }
-    if (!lastChanges.length) { say('Nothing has changed yet, so there is nothing to save.', 'ok'); return; }
+    var list = changes(base, draft);
+    if (!list.length) { say('Nothing has changed yet, so there is nothing to save.', 'ok'); return; }
     if (navigator.onLine === false) { say(OFFLINE, 'bad'); return; }
 
     setBusy(true);
@@ -733,7 +1040,7 @@
       if (typed) { keepToken(typed); $('token').value = ''; paintToken(); fromStore = true; }
       if (remote.text !== baseText && !same(remote.json, base)) { conflict(remote.text, remote.json); return; }
       return gh('PUT', token, {
-        message: commitMessage(lastChanges),
+        message: commitMessage(list),
         content: kit.toBase64(newText),
         sha: remote.sha,
         branch: BRANCH
@@ -747,7 +1054,10 @@
         }
         if (!put.ok) throw put;
         base = clone(draft); baseText = newText;
-        refresh();
+        ops = []; settings = {};
+        rebuild();
+        note('');
+        render();
         var link = null;
         var url = put.json && put.json.commit && put.json.commit.html_url;
         if (typeof url === 'string' && url.indexOf('https://github.com/') === 0) {
@@ -792,7 +1102,7 @@
   });
 
   window.addEventListener('beforeunload', function (e) {
-    if (base && draft && !same(base, draft)) { e.preventDefault(); e.returnValue = ''; }
+    if (base && draft && dirty() && !same(base, draft)) { e.preventDefault(); e.returnValue = ''; }
   });
 
   /* ---------- loading ---------- */
@@ -803,7 +1113,7 @@
     });
   }
 
-  function begin(text, note) {
+  function begin(text, sourceNote) {
     var parsed;
     try { parsed = JSON.parse(text); }
     catch (e) {
@@ -816,12 +1126,27 @@
         'It does not have the expected shape (a { ... } block with a "performances" list). Fix it in GitHub’s editor, then come back.', true);
       return;
     }
-    base = parsed; baseText = text; draft = clone(parsed);
-    $('source-note').textContent = note;
+    base = parsed; baseText = text;
+    book = new cal.IdBook([base.performances]);
+    ops = []; settings = {};
+    rebuild();
+    $('source-note').textContent = sourceNote;
     $('status').hidden = true;
     $('editor').hidden = false;
+    document.body.classList.add('wide');
     paintToken();
-    renderAll();
+    view = CalendarView.make({
+      grid: $('cal-grid'), title: $('cal-title'), prev: $('cal-prev'), next: $('cal-next'), todayBtn: $('cal-today'),
+      today: theatreToday,
+      shows: calShows,
+      dayClass: function (d) { return selected[d] ? 'is-selected' : moving ? 'is-target' : ''; },
+      dayNote: function (d) { return selected[d] ? 'picked' : ''; },
+      onOpen: onOpen
+    });
+    view.setOpen(theatreToday());
+    fillBulkDefaults();
+    renderTop();
+    render();
   }
 
   function loadSchedule() {

@@ -25,7 +25,7 @@
     </div>
   </div>
   <h1>Change showtimes</h1>
-  <p class="venue" id="venue">Move a performance, add one, or take one off. The schedule page and the game both follow this.</p>
+  <p class="venue" id="venue">Click a day on the calendar to add, move or remove a show. The schedule page and the game both follow this.</p>
 </header>
 
 <main id="main" tabindex="-1">
@@ -64,33 +64,81 @@
     </p>
     <p id="source-note" class="hint"></p>
 
-    <section class="card" aria-labelledby="perf-title">
-      <h2 id="perf-title">Performances</h2>
-      <p class="hint" id="tz-help"></p>
-      <div id="perfs"></div>
-      <div class="pin-row">
-        <button type="button" class="btn" id="add-perf">Add a performance</button>
+    <div id="broken" class="notice bad" hidden></div>
+
+    <section class="card cal-card" aria-labelledby="cal-title">
+      <div class="cal-layout">
+        <div class="cal-main">
+          <div class="cal-head">
+            <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month"><span aria-hidden="true">‹</span></button>
+            <h2 id="cal-title" class="cal-title" aria-live="polite">Calendar</h2>
+            <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
+            <span class="cal-head-tools">
+              <button type="button" class="tool" id="select-mode" aria-pressed="false">Select days</button>
+              <button type="button" class="tool" id="cal-today">Today</button>
+            </span>
+          </div>
+          <p class="cal-key" aria-hidden="true">
+            <span class="chip chip-matinee"><b>2:00 pm</b><span class="chip-word">Matinee</span></span>
+            <span class="chip chip-evening"><b>7:30 pm</b><span class="chip-word">Evening</span></span>
+            <span class="cal-key-note" id="tz-help">Times are theater time.</span>
+          </p>
+          <div id="move-banner" class="notice move-banner" hidden></div>
+          <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title" aria-describedby="cal-help"></div>
+          <p class="hint small cal-help" id="cal-help">Click a day to change its shows. To pick several days: hold <kbd>Ctrl</kbd> (or <kbd>Shift</kbd> for a run of days) while clicking, or press <b>Select days</b>.
+            Keyboard: arrow keys move, Enter opens a day.</p>
+        </div>
+        <section id="day-panel" class="cal-detail day-panel" aria-labelledby="day-title" tabindex="-1"></section>
       </div>
+      <p id="ed-status" class="sr-only" role="status" aria-live="polite"></p>
     </section>
 
-    <section class="card" aria-labelledby="hall-title">
-      <h2 id="hall-title">The theater and the show</h2>
-      <div class="ed-grid" id="top-fields"></div>
-      <div class="readonly-box" id="acts"></div>
-    </section>
-
-    <section class="card" aria-labelledby="calls-title">
-      <h2 id="calls-title">Call times</h2>
-      <p class="hint">Minutes <b>before curtain</b>. These apply to every performance.</p>
-      <div class="ed-grid" id="call-fields"></div>
+    <section class="card bulk-card" aria-labelledby="bulk-title">
+      <h2 id="bulk-title">Change many days at once</h2>
+      <p class="hint">Each tool first shows you exactly what would change, on the calendar and in a list. Nothing changes until you press <b>Apply</b>.</p>
+      <div class="bulk-tools">
+        <form class="bulk-tool" id="bulk-add" novalidate>
+          <h3>Add a show on certain days of the week</h3>
+          <div class="bulk-line">
+            <label class="field"><span class="field-label">At</span><input type="time" id="ba-time" step="60" required></label>
+            <fieldset class="weekdays"><legend class="field-label">Every</legend><div id="ba-days"></div></fieldset>
+          </div>
+          <div class="bulk-line">
+            <label class="field"><span class="field-label">From</span><input type="date" id="ba-from" required></label>
+            <label class="field"><span class="field-label">To</span><input type="date" id="ba-to" required></label>
+          </div>
+          <button type="submit" class="btn plain">Preview</button>
+        </form>
+        <form class="bulk-tool" id="bulk-range" novalidate>
+          <h3>Remove every show between two dates</h3>
+          <div class="bulk-line">
+            <label class="field"><span class="field-label">From</span><input type="date" id="br-from" required></label>
+            <label class="field"><span class="field-label">To</span><input type="date" id="br-to" required></label>
+          </div>
+          <button type="submit" class="btn plain">Preview</button>
+        </form>
+        <form class="bulk-tool" id="bulk-mat" novalidate>
+          <h3>Remove all matinees on one day of the week</h3>
+          <div class="bulk-line">
+            <label class="field"><span class="field-label">Day of the week</span><select id="bm-day"></select></label>
+          </div>
+          <button type="submit" class="btn plain">Preview</button>
+        </form>
+        <div class="bulk-tool">
+          <h3>For testing the game</h3>
+          <p class="hint small">Adds a show starting 10 minutes from now (theater time). Save straight away: the crew and cast calls will already have passed, so the game starts part-way through the day.</p>
+          <button type="button" class="btn plain" id="soon-btn">Add a test show 10 minutes from now</button>
+        </div>
+      </div>
+      <div id="bulk-preview" class="preview" hidden tabindex="-1"></div>
     </section>
 
     <section class="card save-card" aria-labelledby="save-title">
-      <h2 id="save-title">Save</h2>
+      <h2 id="save-title" tabindex="-1">Unsaved changes</h2>
       <div id="changes"></div>
       <div id="problems" class="notice bad" hidden></div>
       <div class="pin-row">
-        <button type="button" class="btn plain" id="start-over">Undo all my changes</button>
+        <button type="button" class="btn plain" id="start-over">Discard all changes</button>
       </div>
 
       <h3 class="sub-title">Save to the website</h3>
@@ -159,8 +207,24 @@
         <p class="hint">The schedule page and the game pick it up within about 10 minutes.</p>
       </div>
     </section>
+
+    <details class="card settings-card" id="settings">
+      <summary><h2>Show settings</h2> <span class="hint">theater name, show title, time zone, intermission, call times</span></summary>
+      <h3 class="sub-title first">The theater and the show</h3>
+      <div class="ed-grid" id="top-fields"></div>
+      <div class="readonly-box" id="acts"></div>
+      <h3 class="sub-title">Call times</h3>
+      <p class="hint">Minutes <b>before curtain</b>. These apply to every performance.</p>
+      <div class="ed-grid" id="call-fields"></div>
+    </details>
   </div>
 </main>
+
+<div id="unsaved-bar" class="unsaved-bar" hidden>
+  <span id="unsaved-count"></span>
+  <button type="button" class="btn plain small" id="undo-last">Undo last</button>
+  <button type="button" class="btn small" id="go-save">Review and save</button>
+</div>
 
 <footer class="foot">
   <p id="owner-note" class="owner-note" hidden>No PIN set: the schedule and this editor are open to anyone with the link (saving still needs GitHub).
@@ -169,6 +233,8 @@
 </footer>
 
 <script src="schedule-core.js"></script>
+<script src="calendar-core.js"></script>
+<script src="calendar-view.js"></script>
 <script src="pin-gate.js"></script>
 <script src="edit.js"></script>
 </body>
