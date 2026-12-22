@@ -1,6 +1,7 @@
 /* The showtime editor (edit.html).
-   Loads schedule.json, lets the owner change it in plain form fields, checks it with the same
-   rules as the schedule page (schedule-core.js), and saves it one of two ways:
+   Loads schedule.json, shows it on the month calendar (calendar-view.js) where the owner adds, moves
+   and removes shows (the changes themselves are calendar-core.js's), checks it with the same rules as
+   the schedule page (schedule-core.js), and saves it one of two ways:
      - straight to GitHub with a fine-grained token the owner made himself (kept in this browser only,
        sent only to api.github.com in the Authorization header), or
      - by showing the new file to paste into GitHub's own editor.
@@ -110,6 +111,13 @@
   };
 
   // What changed from base to draft, each { short (for the commit title), long (for people) }.
+  // "19:30" -> "7:30 pm" (anything else as it is)
+  function t12(c) {
+    if (!core.isCurtain(c)) return String(c);
+    var h = +c.slice(0, 2);
+    return (h % 12 || 12) + ':' + c.slice(3) + ' ' + (h < 12 ? 'am' : 'pm');
+  }
+
   function changes(base, draft) {
     var out = [], settings = [];   // performances first: they are what the owner moves most
     function add(s, l) { out.push({ short: s, long: l || s }); }
@@ -130,15 +138,15 @@
     (Array.isArray(draft.performances) ? draft.performances : []).forEach(function (p) {
       if (!isObj(p) || dm[p.id] !== p) return;
       var o = bm[p.id];
-      var when = dayShort(p.date) + ' ' + (core.isCurtain(p.curtain) ? p.curtain : '');
+      var when = dayShort(p.date) + ' ' + (core.isCurtain(p.curtain) ? t12(p.curtain) : '');
       if (!o) { add('add ' + when.trim(), 'Add a performance on ' + when.trim()); return; }
       if (same(o, p)) return;
       var moved = o.date !== p.date || o.curtain !== p.curtain;
       if (moved) {
         var s = o.date !== p.date
-          ? 'move ' + dayShort(o.date) + ' to ' + dayShort(p.date) + (o.curtain !== p.curtain ? ' ' + p.curtain : '')
-          : 'move ' + dayShort(o.date) + ' to ' + p.curtain;
-        add(s, 'Move the ' + dayShort(o.date) + ' ' + o.curtain + ' performance to ' + dayShort(p.date) + ' ' + p.curtain);
+          ? 'move ' + dayShort(o.date) + ' to ' + dayShort(p.date) + (o.curtain !== p.curtain ? ' ' + t12(p.curtain) : '')
+          : 'move ' + dayShort(o.date) + ' to ' + t12(p.curtain);
+        add(s, 'Move the ' + dayShort(o.date) + ' ' + t12(o.curtain) + ' performance to ' + dayShort(p.date) + ' ' + t12(p.curtain));
       }
       var rest = clone(p), was = clone(o);
       delete rest.date; delete rest.curtain; delete was.date; delete was.curtain;
@@ -151,7 +159,7 @@
       }
     });
     Object.keys(bm).forEach(function (id) {
-      if (!(id in dm)) add('remove ' + dayShort(bm[id].date), 'Remove the ' + dayShort(bm[id].date) + ' ' + bm[id].curtain + ' performance');
+      if (!(id in dm)) add('remove ' + dayShort(bm[id].date), 'Remove the ' + dayShort(bm[id].date) + ' ' + t12(bm[id].curtain) + ' performance');
     });
     var junkA = (base.performances || []).filter(function (p) { return !isObj(p); }).length;
     var junkB = (draft.performances || []).filter(function (p) { return !isObj(p); }).length;
@@ -773,6 +781,7 @@
     $('ba-time').value = common().evening;
   }
   function showPreview(res) {
+    note('');
     var box = $('bulk-preview');
     box.hidden = false;
     box.textContent = '';
@@ -789,7 +798,6 @@
     preview = { op: res.op, adds: res.adds || [], removeIds: removeIds };
     box.className = 'preview';
     box.appendChild(el('h3', null, 'Preview: nothing has changed yet'));
-    box.appendChild(el('p', 'preview-what', res.op.text + '.'));
     function list(title, items, cls) {
       if (!items.length) return;
       box.appendChild(el('p', 'preview-head ' + cls, title));

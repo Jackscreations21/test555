@@ -4,7 +4,7 @@ The online schedule for **The Understudy** at the Van Wezel Performing Arts Hall
 
 **The page:** https://jackscreations21.github.io/test555/
 
-It lists every performance with its date, curtain time, and a "day sheet" of when things happen: when the tech crew arrive, when the actors start coming in, when the house opens, and so on. It also shows a live countdown to the next performance.
+It shows every performance on a month calendar (or as a list: the **Calendar | List** switch), with its curtain time and a "day sheet" of when things happen: when the tech crew arrive, when the actors start coming in, when the house opens, and so on. It also shows a live countdown to the next performance.
 
 Later, the game will read the same schedule and use it to decide when the crew and cast walk in. So this one file controls both the web page and the game.
 
@@ -14,19 +14,34 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | --- | --- |
 | `schedule.json` | **The schedule itself. This is the file you edit.** |
 | `access.json` | The on/off switch for the 4-digit PIN. |
-| `edit.html`, `edit.js` | **The showtime editor** (see below). The easy way to change the schedule. |
+| `edit.html`, `edit.js` | **The showtime editor**, a calendar you click on (see below). The easy way to change the schedule. |
 | `index.html`, `app.js`, `styles.css` | The schedule page. You should not need to touch these. |
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
+| `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
+| `test/calendar.test.js` | Checks for the calendar, run with `node test/calendar.test.js`. |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
-## The easy way: the showtime editor
+## How to change showtimes on the calendar
 
 Open https://jackscreations21.github.io/test555/edit.html (or press **Change showtimes** at the bottom of the schedule).
-Each performance has a date, a curtain time, a note and an "example" box, plus quick buttons:
-**1 hour earlier / later**, **Move to tomorrow**, **10 minutes from now** (handy for testing the game) and **Remove**.
-**Add a performance** adds a new one. You can also change the theater name, show title, time zone, intermission
-and call times there. The act lengths come from the show's recordings and are only shown, not changed.
+You see the same month calendar as the schedule page. Matinees are blue and say "Matinee"; evenings are red and say "Evening".
+
+- **Click a day** to open it in the panel beside the calendar (below it on a phone).
+  - A day with no shows has **Add evening (7:30 pm)**, **Add matinee (2:00 pm)** and **Add at another time**.
+  - For each show that day you can type a new curtain time, press **30 min earlier** or **30 min later**, change its note,
+    **Move to another date** (then click the new date on the calendar, or type it), or **Remove** it.
+  - **Make this a dark day** removes every show on that day in one step.
+- **Several days at once:** hold **Ctrl** and click days (or **Shift** for a run of days), or press **Select days** first.
+  The panel then offers to add a show to each picked day or remove every show on them, and says what that would do.
+- **Change many days at once** (the box under the calendar): add a show at one time on chosen days of the week between two
+  dates, remove every show between two dates, or remove all matinees on one day of the week. Press **Preview** first: the
+  calendar marks the new shows with a dashed green outline and crosses out the ones to go. Nothing changes until **Apply**.
+- Two shows can never start at the same time on the same day; the editor says so in plain words and does nothing.
+- **Nothing is on the website until you save.** Every change is listed under **Unsaved changes** in plain words, each with
+  its own **Undo**; **Discard all changes** throws them all away. The page warns you if you try to leave with unsaved changes.
+- **Show settings** (at the bottom) holds the theater name, show title, time zone, intermission and call times. The act
+  lengths come from the show's recordings and are only shown, not changed.
 
 The editor checks everything with the same rules as the schedule page and tells you in plain words what to fix.
 Then save one of two ways:

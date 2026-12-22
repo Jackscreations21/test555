@@ -480,7 +480,7 @@ body.wide .masthead, body.wide main, body.wide .foot { max-width: 78rem; }
 .preview-head { margin: 0.5rem 0 0.2rem; font-weight: 600; }
 .preview-head.is-add { color: var(--add); }
 .preview-head.is-remove { color: var(--accent); }
-.preview-list { margin: 0; padding-left: 1.2rem; columns: 14rem; font-size: 0.93rem; }
+.preview-list { margin: 0; padding-left: 1.2rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.1rem 1.6rem; font-size: 0.93rem; }
 
 .change-list { margin: 0.4rem 0 0.6rem; padding-left: 1.6rem; }
 .change-list li { padding: 0.3rem 0; border-bottom: 1px solid var(--rule); }
