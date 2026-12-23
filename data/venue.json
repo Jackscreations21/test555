@@ -1,0 +1,155 @@
+{
+ "floors": [
+  {
+   "id": "b1",
+   "level": -1,
+   "name": "Underground"
+  },
+  {
+   "id": "f1",
+   "level": 1,
+   "name": "1st floor: the lobby"
+  },
+  {
+   "id": "f2",
+   "level": 2,
+   "name": "2nd floor: the escape rooms"
+  },
+  {
+   "id": "f3",
+   "level": 3,
+   "name": "3rd floor: the arcade"
+  },
+  {
+   "id": "f4",
+   "level": 4,
+   "name": "4th floor: bowling"
+  }
+ ],
+ "rooms": {
+  "f1": {
+   "party-1": [
+    [
+     12,
+     11.5
+    ],
+    [
+     24,
+     8
+    ],
+    [
+     24,
+     16.4
+    ],
+    [
+     12,
+     16.4
+    ]
+   ],
+   "party-2": [
+    [
+     0.4,
+     14.88
+    ],
+    [
+     11.8,
+     11.56
+    ],
+    [
+     11.8,
+     20.6
+    ],
+    [
+     0.4,
+     20.6
+    ]
+   ]
+  }
+ },
+ "attractions": {
+  "bowling": {
+   "ready": true,
+   "name": "Bowling",
+   "sign": "THE LONG LANES",
+   "floor": "f4",
+   "book": {
+    "unit": "lane",
+    "units": 12,
+    "minParty": 1,
+    "maxParty": 6,
+    "slotMinutes": 60,
+    "everyMinutes": 30,
+    "staggerUnits": 2,
+    "arriveBefore": 8,
+    "leaveAfter": 5,
+    "walkIn": true
+   }
+  },
+  "arcade": {
+   "ready": true,
+   "name": "Arcade",
+   "sign": "THE COIN ROOM",
+   "floor": "f3",
+   "book": {
+    "unit": null,
+    "units": 0,
+    "capacity": 80,
+    "minParty": 1,
+    "maxParty": 6,
+    "stayMinutes": [
+     25,
+     75
+    ],
+    "walkIn": true
+   }
+  },
+  "lasertag": {
+   "ready": false,
+   "name": "Laser tag",
+   "sign": "BLACKOUT",
+   "floor": "b1",
+   "book": {
+    "unit": "match",
+    "units": 1,
+    "minParty": 1,
+    "maxParty": 16,
+    "minPlayers": 4,
+    "slotMinutes": 20,
+    "everyMinutes": 20,
+    "arriveBefore": 4,
+    "leaveAfter": 5,
+    "walkIn": true,
+    "note": "one match at a time, two teams of up to eight, made up of several parties: briefing and vests, ten minutes of play, vests off"
+   }
+  },
+  "minigolf": {
+   "ready": false,
+   "name": "Glow mini golf",
+   "sign": "THE GLOW NINE",
+   "floor": "b1",
+   "book": {
+    "unit": "tee time",
+    "units": 1,
+    "minParty": 1,
+    "maxParty": 4,
+    "slotMinutes": 10,
+    "everyMinutes": 10,
+    "roundMinutes": 42,
+    "arriveBefore": 4,
+    "leaveAfter": 3,
+    "walkIn": true
+   }
+  },
+  "escape": {
+   "ready": true,
+   "name": "Escape rooms",
+   "sign": "TEN DOORS",
+   "floor": "f2",
+   "book": {
+    "unit": "room",
+    "units": 10,
+    "note": "assets/escape-rooms/schedule.json"
+   }
+  }
+ }
+}

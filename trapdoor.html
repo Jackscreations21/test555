@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>The Trapdoor: opening hours and booking</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="places.css">
+<script>
+  // Apply a saved theme choice before first paint.
+  try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body class="wide escape">
+<a class="skip" href="#main">Skip to the calendar</a>
+
+<header class="masthead">
+  <div class="masthead-row">
+    <p class="kicker">On Broadway, beside the Midtown</p>
+    <div class="tools">
+      <a class="tool" href="./">All places</a>
+      <button type="button" id="theme-btn" class="tool" aria-label="Switch between light and dark theme">Theme</button>
+    </div>
+  </div>
+  <h1>The Trapdoor</h1>
+  <p class="venue" id="intro">Opening hours and booking</p>
+</header>
+
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status">Opening the calendar…</p>
+  <div id="content" hidden>
+    <div class="cal-layout esc-top">
+      <section class="cal-main" aria-labelledby="cal-title">
+        <div class="cal-head">
+          <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month"><span aria-hidden="true">‹</span></button>
+          <h2 id="cal-title" class="cal-title" aria-live="polite">Calendar</h2>
+          <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
+          <div class="cal-head-tools">
+            <button type="button" class="tool" id="cal-today">Today</button>
+            <button type="button" class="tool" id="edit-btn" role="switch" aria-checked="false" aria-controls="edit-bar"><i class="switch" aria-hidden="true"></i>Edit hours</button>
+          </div>
+        </div>
+        <div id="edit-bar" class="edit-bar" hidden>
+          <p id="edit-help"></p>
+          <p id="edit-said" class="edit-said" role="status"></p>
+          <div class="quick">
+            <button type="button" class="btn small plain" id="edit-undo">Undo</button>
+            <button type="button" class="btn small plain danger" id="edit-clear">Clear all my extended days</button>
+          </div>
+          <div id="edit-list"></div>
+          <p class="hint small">Your extended days are kept on this device, ready for the game.</p>
+        </div>
+        <p class="cal-key" aria-hidden="true">
+          <span class="chip day-weekday"><b>Weekday</b></span>
+          <span class="chip day-weekend"><b>Weekend</b></span>
+          <span class="chip day-holiday"><b>Holiday week</b></span>
+          <span class="chip day-extended"><b>Extended by you</b></span>
+          <span class="key-pair"><i class="dot dot-free"></i>Open for booking</span>
+          <span class="key-pair"><i class="dot dot-mine"></i>You have a booking</span>
+        </p>
+        <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title" aria-describedby="cal-help"></div>
+        <p class="hint small cal-help" id="cal-help">Click a day to see what is on and book it. With the keyboard: arrow keys move between days, Enter opens one, Page Up and Page Down change month.</p>
+      </section>
+      <section class="mine" aria-labelledby="mine-title">
+        <h2 id="mine-title" class="cal-detail-title">My bookings</h2>
+        <div id="mine"></div>
+        <p class="hint small">Your bookings are kept on this device, ready for you in the game.</p>
+        <a class="btn plain small mine-game" href="https://jackscreations21.github.io/midtown_theater_gms/midtown.html">Open the game</a>
+      </section>
+    </div>
+
+    <section id="day" class="day" aria-labelledby="day-title" tabindex="-1">
+      <h2 id="day-title"></h2>
+      <p id="day-sub" class="cal-detail-sub"></p>
+      <div id="tabs" class="tabs" role="tablist" aria-label="Things to do"></div>
+      <div id="panel" role="tabpanel" tabindex="-1">
+        <p id="panel-head" class="panel-head"></p>
+        <p id="panel-sub" class="cal-detail-sub"></p>
+        <p id="day-note" class="notice" hidden></p>
+        <div id="panel-body"></div>
+      </div>
+    </section>
+    <p class="sr-only" id="say" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<dialog id="form-box" class="form-box" aria-labelledby="form-title">
+  <form id="form" novalidate>
+    <p class="label" id="form-room"></p>
+    <h2 id="form-title"></h2>
+    <p id="form-when" class="form-when"></p>
+    <dl id="form-facts" class="facts"></dl>
+    <div id="form-fields">
+      <div class="field" id="f-unit-field">
+        <label class="field-label" for="f-unit" id="f-unit-label"></label>
+        <select id="f-unit"></select>
+      </div>
+      <div class="field">
+        <label class="field-label" for="f-players">How many people</label>
+        <div class="stepper">
+          <button type="button" class="cal-nav" id="f-less" aria-label="One fewer">−</button>
+          <input id="f-players" class="num" type="number" inputmode="numeric" step="1" required aria-describedby="f-range f-err">
+          <button type="button" class="cal-nav" id="f-more" aria-label="One more">+</button>
+          <span class="hint small" id="f-range"></span>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="f-team">Team name <span class="hint small">(optional)</span></label>
+        <input id="f-team" type="text" maxlength="40" autocomplete="off">
+      </div>
+      <p id="form-warn" class="notice" hidden></p>
+    </div>
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="quick form-buttons">
+      <button type="submit" class="btn" id="f-ok">Book it</button>
+      <button type="button" class="btn danger plain" id="f-cancel" hidden>Cancel this booking</button>
+      <button type="button" class="btn plain" id="f-close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <p id="source"></p>
+  <p><a href="theatres.html">The theatres' calendar</a></p>
+</footer>
+
+<script src="schedule-core.js"></script>
+<script src="calendar-core.js"></script>
+<script src="calendar-view.js"></script>
+<script src="escape-core.js"></script>
+<script src="trapdoor-core.js"></script>
+<script src="theme.js"></script>
+<script src="trapdoor.js"></script>
+</body>
+</html>

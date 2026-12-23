@@ -1,0 +1,84 @@
+{
+ "weekday": {
+  "open": "10:00",
+  "close": "20:00"
+ },
+ "weekend": {
+  "open": "08:00",
+  "close": "23:00"
+ },
+ "weekendDays": [
+  6,
+  0
+ ],
+ "holidayWeeks": [
+  {
+   "name": "Christmas and New Year",
+   "from": {
+    "weekOf": "12-25"
+   },
+   "to": "01-01"
+  },
+  {
+   "name": "Presidents' Day week",
+   "from": {
+    "weekOfNth": {
+     "n": 3,
+     "weekday": 1,
+     "month": 2
+    }
+   }
+  },
+  {
+   "name": "Spring break week",
+   "from": {
+    "weekOfNth": {
+     "n": 3,
+     "weekday": 1,
+     "month": 3
+    }
+   }
+  },
+  {
+   "name": "Memorial Day week",
+   "from": {
+    "weekOfNth": {
+     "n": -1,
+     "weekday": 1,
+     "month": 5
+    }
+   }
+  },
+  {
+   "name": "Week of July 4",
+   "from": {
+    "weekOf": "07-04"
+   }
+  },
+  {
+   "name": "Labor Day week",
+   "from": {
+    "weekOfNth": {
+     "n": 1,
+     "weekday": 1,
+     "month": 9
+    }
+   }
+  },
+  {
+   "name": "Thanksgiving week",
+   "from": {
+    "weekOfNth": {
+     "n": 4,
+     "weekday": 4,
+     "month": 11
+    }
+   }
+  }
+ ],
+ "extended": {
+  "key": "midtown.trapdoor.extended",
+  "shape": "a JSON array of 'YYYY-MM-DD' in localStorage, written by the website: those days keep weekend hours",
+  "max": 400
+ }
+}
