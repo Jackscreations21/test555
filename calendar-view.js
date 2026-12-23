@@ -1,4 +1,4 @@
-/* The month calendar on the page, shared by index.html (app.js) and edit.html (edit.js).
+/* The month calendar on the page, shared by theatres.html (app.js), edit.html (edit.js) and escape.html (escape.js).
    Draws one month as a 7-column grid (weeks start Sunday), with each day's shows as small chips
    (on a phone: dots and a count). Full keyboard use: arrow keys move a day or a week, Home/End go to
    the start/end of the week, Page Up/Page Down change month, Enter (or Space) opens a day.
@@ -22,13 +22,18 @@
        dayClass(date)     extra classes for a day ('' if none)
        dayNote(date)      extra words for screen readers ('' if none)
        onOpen(date, e, showId)   a day (or one of its chips) was clicked or Enter was pressed
-       onMonth()          the month shown changed (optional) */
+       onMonth()          the month shown changed (optional)
+     Only for a calendar of something other than shows (escape.html); left out, days read as shows:
+       label(date, list)  the whole label for screen readers
+       chip(x)            the element for one item of shows(date)
+       dot(x)             its phone-width dot; with this given, no count is added after the dots */
   function make(opts) {
     var shown = cal.monthOf(opts.today());
     var cur = opts.today();       // the day that holds keyboard focus
     var open = null;              // the day whose detail is open
 
     function label(date, list) {
+      if (opts.label) return opts.label(date, list);
       var words = cal.dayLabel(date, { long: true });
       var real = list.filter(function (x) { return x.ghost !== 'add'; });
       if (!real.length) words += ', no show';
@@ -45,6 +50,7 @@
     }
 
     function chip(x) {
+      if (opts.chip) return opts.chip(x);
       var kind = cal.kindOf(x.curtain);
       var c = el('span', 'chip chip-' + kind + (x.past ? ' is-past' : '') + (x.ghost ? ' ghost-' + x.ghost : '') + (x.example ? ' is-example' : ''));
       c.dataset.show = x.id || '';
@@ -104,9 +110,10 @@
             var dots = el('div', 'cal-dots');
             dots.setAttribute('aria-hidden', 'true');
             list.forEach(function (x) {
+              if (opts.dot) { dots.appendChild(opts.dot(x)); return; }
               dots.appendChild(el('span', 'dot dot-' + cal.kindOf(x.curtain) + (x.ghost ? ' ghost-' + x.ghost : '') + (x.past ? ' is-past' : '')));
             });
-            if (real.length > 1) dots.appendChild(el('span', 'dot-count', String(real.length)));
+            if (real.length > 1 && !opts.dot) dots.appendChild(el('span', 'dot-count', String(real.length)));
             cell.appendChild(dots);
           }
           row.appendChild(cell);

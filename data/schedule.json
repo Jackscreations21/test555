@@ -1,0 +1,10 @@
+{
+  "open": "10:00",
+  "close": "22:00",
+  "gameMin": 60,
+  "resetMin": 15,
+  "staggerMin": 15,
+  "offsets": { "1": 0, "2": 15, "3": 30, "4": 45, "5": 60, "6": 0, "7": 15, "8": 30, "9": 45, "10": 60 },
+  "bookAheadDays": 2,
+  "bookCutoffMin": 60
+}

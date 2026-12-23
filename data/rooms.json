@@ -1,0 +1,154 @@
+{
+ "rooms": [
+  {
+   "number": 1,
+   "id": "01-the-leading-lady",
+   "slug": "the-leading-lady",
+   "title": "The Leading Lady",
+   "difficulty": 2,
+   "team": {
+    "min": 2,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "It is 1924, it is a full house, and Miss Adela Fairweather has walked out of her dressing room and vanished."
+   ]
+  },
+  {
+   "number": 2,
+   "id": "02-forty-fathoms",
+   "slug": "forty-fathoms",
+   "title": "Forty Fathoms",
+   "difficulty": 4,
+   "team": {
+    "min": 3,
+    "max": 6,
+    "best": 5
+   },
+   "premise": [
+    "The research submarine Halcyon is sitting on the sea bed at two hundred and forty feet with a dead board and stale air."
+   ]
+  },
+  {
+   "number": 3,
+   "id": "03-the-last-tick",
+   "slug": "the-last-tick",
+   "title": "The Last Tick",
+   "difficulty": 3,
+   "team": {
+    "min": 2,
+    "max": 5,
+    "best": 4
+   },
+   "premise": [
+    "Old Mr Pellam mended every clock in town for fifty years, and at noon today every clock in his shop stopped at once."
+   ]
+  },
+  {
+   "number": 4,
+   "id": "04-the-weighing-room",
+   "slug": "the-weighing-room",
+   "title": "The Weighing Room",
+   "difficulty": 3,
+   "team": {
+    "min": 2,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "In 1926 an expedition found one last sealed room, and in it a pair of scales as tall as a man."
+   ]
+  },
+  {
+   "number": 5,
+   "id": "05-storm-light",
+   "slug": "storm-light",
+   "title": "Storm Light",
+   "difficulty": 3,
+   "team": {
+    "min": 2,
+    "max": 5,
+    "best": 4
+   },
+   "premise": [
+    "The keeper rowed out to help a fishing boat and has not come back, and the great lamp has gone dark in the worst storm of the winter."
+   ]
+  },
+  {
+   "number": 6,
+   "id": "06-after-closing",
+   "slug": "after-closing",
+   "title": "After Closing",
+   "difficulty": 2,
+   "team": {
+    "min": 2,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "It is a quarter past midnight in 1986, and you fell asleep behind the prize counter of the Starlane Arcade."
+   ]
+  },
+  {
+   "number": 7,
+   "id": "07-the-time-lock",
+   "slug": "the-time-lock",
+   "title": "The Time Lock",
+   "difficulty": 4,
+   "team": {
+    "min": 3,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "You are the bank's auditors, it is Friday evening in 1934, and the vault's time lock has just closed with you inside."
+   ]
+  },
+  {
+   "number": 8,
+   "id": "08-airlock-nine",
+   "slug": "airlock-nine",
+   "title": "Airlock Nine",
+   "difficulty": 5,
+   "team": {
+    "min": 3,
+    "max": 6,
+    "best": 5
+   },
+   "premise": [
+    "Station Nine has been hit by a shower of dust, and you are the repair crew sealed in its outer lock."
+   ]
+  },
+  {
+   "number": 9,
+   "id": "09-the-half",
+   "slug": "the-half",
+   "title": "The Half",
+   "difficulty": 3,
+   "team": {
+    "min": 2,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "\"This is your half-hour call.\" The crew coach has broken down on the motorway, and you are the only people in the building."
+   ]
+  },
+  {
+   "number": 10,
+   "id": "10-the-vanishing-act",
+   "slug": "the-vanishing-act",
+   "title": "The Vanishing Act",
+   "difficulty": 4,
+   "team": {
+    "min": 3,
+    "max": 6,
+    "best": 4
+   },
+   "premise": [
+    "The Great Valdorini vanished from this very room in 1931, in front of two hundred people, and nobody has ever worked out how."
+   ]
+  }
+ ]
+}

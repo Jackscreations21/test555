@@ -5,118 +5,96 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <meta name="color-scheme" content="light dark">
-<title>Theater Schedule</title>
+<title>Midtown: the theatres and the escape rooms</title>
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="places.css">
 <script>
+  // The schedule used to live at this address, and the PIN page's links to it still point here:
+  // anyone arriving from that page goes straight on to the schedule.
+  if (document.referrer.split(/[?#]/)[0] === new URL('set-pin.html', location.href).href) location.replace('theatres.html');
   // Apply a saved theme choice before first paint.
   try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
 </head>
-<body>
-<a class="skip" href="#main">Skip to the schedule</a>
+<body class="wide">
+<a class="skip" href="#main">Skip to the two places</a>
 
 <header class="masthead">
   <div class="masthead-row">
-    <p class="kicker">Call sheet</p>
+    <p class="kicker">Midtown</p>
     <div class="tools">
-      <button type="button" id="lock-btn" class="tool" hidden>Lock</button>
       <button type="button" id="theme-btn" class="tool" aria-label="Switch between light and dark theme">Theme</button>
     </div>
   </div>
-  <h1 id="show-title">Theater Schedule</h1>
-  <p class="venue" id="venue"></p>
+  <h1>Where to today?</h1>
+  <p class="venue">Two places to go</p>
 </header>
 
 <main id="main" tabindex="-1">
-  <p id="status" class="status" role="status">Opening the schedule…</p>
+  <div class="places">
+    <a class="place" href="theatres.html">
+      <svg class="place-art" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="th-drape" x1="0" x2="1" spreadMethod="repeat" gradientUnits="userSpaceOnUse" gradientTransform="scale(26 1)">
+            <stop offset="0" stop-color="#6d120e"/><stop offset=".45" stop-color="#b8332a"/><stop offset="1" stop-color="#6d120e"/>
+          </linearGradient>
+          <radialGradient id="th-glow" cx=".5" cy=".95" r=".8"><stop offset="0" stop-color="#ffe3a0"/><stop offset=".45" stop-color="#c98a35"/><stop offset="1" stop-color="#2a1420"/></radialGradient>
+          <linearGradient id="th-beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3cf" stop-opacity=".75"/><stop offset="1" stop-color="#fff3cf" stop-opacity=".05"/></linearGradient>
+        </defs>
+        <rect width="480" height="240" fill="url(#th-glow)"/>
+        <path d="M150 30 L205 208 H275 Z M330 30 L275 208 H205 Z" fill="url(#th-beam)"/>
+        <rect y="206" width="480" height="34" fill="#4a2a17"/>
+        <path d="M0 206 H480" stroke="#f3c676" stroke-width="2"/>
+        <ellipse cx="240" cy="212" rx="62" ry="8" fill="#ffe9b5" opacity=".8"/>
+        <path d="M0 0 H150 C146 80 118 150 62 182 C58 200 60 214 66 226 H0 Z" fill="url(#th-drape)"/>
+        <path d="M480 0 H330 C334 80 362 150 418 182 C422 200 420 214 414 226 H480 Z" fill="url(#th-drape)"/>
+        <path d="M46 186 Q66 178 74 168 M434 186 Q414 178 406 168" stroke="#f3c676" stroke-width="7" fill="none" stroke-linecap="round"/>
+        <path d="M0 0 H480 V34 Q450 58 420 34 Q390 58 360 34 Q330 58 300 34 Q270 58 240 34 Q210 58 180 34 Q150 58 120 34 Q90 58 60 34 Q30 58 0 34 Z" fill="url(#th-drape)"/>
+        <path d="M0 34 Q30 58 60 34 Q90 58 120 34 Q150 58 180 34 Q210 58 240 34 Q270 58 300 34 Q330 58 360 34 Q390 58 420 34 Q450 58 480 34" fill="none" stroke="#f3c676" stroke-width="4"/>
+      </svg>
+      <span class="place-body">
+        <span class="label">The calendar</span>
+        <span class="place-name">The theatres</span>
+        <span class="place-text">What is on and when: every performance on a calendar, with its curtain time and the day sheet behind it.</span>
+        <span class="btn place-go">See the shows</span>
+      </span>
+    </a>
 
-  <!-- PIN pad: shown only when access.json holds a PIN hash -->
-  <section id="gate" class="gate" hidden aria-labelledby="gate-title">
-    <h2 id="gate-title">Company only</h2>
-    <p id="gate-help">Enter the 4-digit PIN to see the schedule.</p>
-    <div class="dots" id="dots" role="img" aria-label="0 of 4 digits entered">
-      <span></span><span></span><span></span><span></span>
-    </div>
-    <p id="gate-msg" class="gate-msg" role="alert"></p>
-    <div class="pad" id="pad">
-      <button type="button" data-k="1">1</button>
-      <button type="button" data-k="2">2</button>
-      <button type="button" data-k="3">3</button>
-      <button type="button" data-k="4">4</button>
-      <button type="button" data-k="5">5</button>
-      <button type="button" data-k="6">6</button>
-      <button type="button" data-k="7">7</button>
-      <button type="button" data-k="8">8</button>
-      <button type="button" data-k="9">9</button>
-      <button type="button" data-k="clear" class="pad-word">Clear</button>
-      <button type="button" data-k="0">0</button>
-      <button type="button" data-k="back" class="pad-word" aria-label="Delete last digit">Delete</button>
-    </div>
-  </section>
-
-  <div id="errors" class="errors" role="alert" hidden></div>
-
-  <div id="content" hidden>
-    <section id="now" class="now" aria-labelledby="now-title"></section>
-    <p id="example-note" class="example-note" hidden>
-      Entries stamped <span class="stamp">Example</span> are placeholders so the page has something to show.
-      They are not real performances.
-    </p>
-    <div class="view-bar" role="group" aria-label="Show the schedule as">
-      <button type="button" class="seg" id="view-cal" aria-pressed="true">Calendar</button>
-      <button type="button" class="seg" id="view-list" aria-pressed="false">List</button>
-    </div>
-
-    <section id="cal-view" class="cal-view" aria-labelledby="cal-title">
-      <div class="cal-layout">
-        <div class="cal-main">
-          <div class="cal-head">
-            <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month"><span aria-hidden="true">‹</span></button>
-            <h2 id="cal-title" class="cal-title" aria-live="polite">Calendar</h2>
-            <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
-            <button type="button" class="tool cal-todaybtn" id="cal-today">Today</button>
-          </div>
-          <p class="cal-key" aria-hidden="true">
-            <span class="chip chip-matinee"><b>2:00 pm</b><span class="chip-word">Matinee</span></span>
-            <span class="chip chip-evening"><b>7:30 pm</b><span class="chip-word">Evening</span></span>
-            <span class="cal-key-note">Times are theater time.</span>
-          </p>
-          <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title" aria-describedby="cal-help"></div>
-          <p class="sr-only" id="cal-status" role="status" aria-live="polite"></p>
-          <p class="hint small cal-help" id="cal-help">Click a day to see its day sheet. With the keyboard: arrow keys move between days, Enter opens one, Page Up and Page Down change month.</p>
-        </div>
-        <section id="cal-detail" class="cal-detail" aria-labelledby="cal-detail-title" tabindex="-1"></section>
-      </div>
-    </section>
-
-    <div id="list-view" class="list-view" hidden>
-      <section aria-labelledby="upcoming-title">
-        <h2 id="upcoming-title" class="section-title">Upcoming performances</h2>
-        <div id="upcoming"></div>
-      </section>
-      <details id="past-wrap" class="past" hidden>
-        <summary><span class="section-title" id="past-title">Past performances</span></summary>
-        <div id="past"></div>
-      </details>
-    </div>
+    <a class="place" href="escape.html">
+      <svg class="place-art" viewBox="0 0 480 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <defs>
+          <radialGradient id="er-room" cx=".5" cy=".35" r=".8"><stop offset="0" stop-color="#2c3b4f"/><stop offset="1" stop-color="#0c1119"/></radialGradient>
+          <linearGradient id="er-beam" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd98a" stop-opacity="0"/></linearGradient>
+          <linearGradient id="er-hole" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffbe55"/><stop offset="1" stop-color="#fff0c4"/></linearGradient>
+          <linearGradient id="er-lid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b3a20"/><stop offset="1" stop-color="#a36a34"/></linearGradient>
+        </defs>
+        <rect width="480" height="240" fill="url(#er-room)"/>
+        <path d="M0 132 H480 V240 H0 Z" fill="#23201f"/>
+        <path d="M0 132 H480 M0 150 H480 M0 174 H480 M0 206 H480" stroke="#0e0d0d" stroke-width="2"/>
+        <path d="M60 132 L-30 240 M150 132 L105 240 M330 132 L375 240 M420 132 L510 240" stroke="#0e0d0d" stroke-width="2"/>
+        <path d="M186 164 L120 0 H360 L294 164 Z" fill="url(#er-beam)"/>
+        <path d="M186 160 H294 L318 214 H162 Z" fill="url(#er-hole)" stroke="#6e4522" stroke-width="5" stroke-linejoin="round"/>
+        <path d="M222 162 L212 212 M258 162 L268 212 M219 176 H261 M216 194 H264" stroke="#7a4a1f" stroke-width="6" stroke-linecap="round"/>
+        <path d="M186 158 L178 72 H302 L294 158 Z" fill="url(#er-lid)" stroke="#2f1c0e" stroke-width="3" stroke-linejoin="round"/>
+        <path d="M209 158 L205 74 M240 158 V74 M271 158 L275 74" stroke="#2f1c0e" stroke-width="2" opacity=".7"/>
+        <circle cx="240" cy="92" r="9" fill="none" stroke="#f0c777" stroke-width="4"/>
+        <g fill="none" stroke="#e9b85e" stroke-width="6" stroke-linecap="round" transform="translate(66 70) rotate(-24)"><circle cx="0" cy="0" r="15"/><path d="M15 0 H64 M50 0 V13 M62 0 V16"/></g>
+        <g transform="translate(404 72)"><circle r="30" fill="#f4ead2" stroke="#e9b85e" stroke-width="5"/><path d="M0 0 V-19 M0 0 L13 8" stroke="#1d1a16" stroke-width="4" stroke-linecap="round"/></g>
+      </svg>
+      <span class="place-body">
+        <span class="label">Booking</span>
+        <span class="place-name">The Trapdoor: escape rooms</span>
+        <span class="place-text">One hallway of locked rooms, and an hour to get out of each. Pick a day, pick a room and book your game.</span>
+        <span class="btn place-go">Book a room</span>
+      </span>
+    </a>
   </div>
 </main>
 
 <footer class="foot">
-  <p id="tz-note"></p>
-  <p id="owner-note" class="owner-note" hidden>
-    No PIN set: this page is open to anyone with the link.
-    <a href="set-pin.html">Set a PIN</a>
-  </p>
-  <p class="owner-links"><a href="edit.html">Change showtimes</a> · <a href="set-pin.html">PIN settings</a></p>
-  <p><a href="schedule.json">schedule.json</a> is the source for everything on this page.</p>
+  <p>Both are in the game: <a href="https://jackscreations21.github.io/midtown_theater_gms/midtown.html">open the game</a>.</p>
 </footer>
-
-<script src="schedule-core.js"></script>
-<script src="calendar-core.js"></script>
-<script src="calendar-view.js"></script>
-<script src="pin-gate.js"></script>
-<script src="app.js"></script>
+<script src="theme.js"></script>
 </body>
 </html>

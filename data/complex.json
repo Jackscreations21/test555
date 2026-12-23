@@ -1,0 +1,47 @@
+{
+ "names": {
+  "recommended": "THE TRAPDOOR"
+ },
+ "rooms": [
+  {
+   "number": 1,
+   "startsWith": "01-the-leading-lady"
+  },
+  {
+   "number": 2,
+   "startsWith": "02-forty-fathoms"
+  },
+  {
+   "number": 3,
+   "startsWith": "03-the-last-tick"
+  },
+  {
+   "number": 4,
+   "startsWith": "04-the-weighing-room"
+  },
+  {
+   "number": 5,
+   "startsWith": "05-storm-light"
+  },
+  {
+   "number": 6,
+   "startsWith": "06-after-closing"
+  },
+  {
+   "number": 7,
+   "startsWith": "07-the-time-lock"
+  },
+  {
+   "number": 8,
+   "startsWith": "08-airlock-nine"
+  },
+  {
+   "number": 9,
+   "startsWith": "09-the-half"
+  },
+  {
+   "number": 10,
+   "startsWith": "10-the-vanishing-act"
+  }
+ ]
+}

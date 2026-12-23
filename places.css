@@ -1,0 +1,113 @@
+/* The front page (index.html) and the escape rooms' booking page (escape.html), on top of styles.css. */
+
+/* ---------- Front page ---------- */
+.places { display: grid; gap: 1.4rem; margin: 1.6rem 0 0; }
+@media (min-width: 48rem) { .places { grid-template-columns: 1fr 1fr; } }
+.place {
+  display: flex; flex-direction: column; min-width: 0;
+  background: var(--sheet); border: 1px solid var(--rule); border-top: 4px solid var(--accent);
+  text-decoration: none; overflow: hidden;
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+.place:hover { color: inherit; border-color: var(--accent); transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0, 0, 0, 0.18); }
+.place-art { display: block; width: 100%; height: clamp(9rem, 32vh, 16rem); }
+.place-body { display: flex; flex-direction: column; align-items: flex-start; gap: 0.4rem; flex: 1; padding: 1.1rem 1.3rem 1.3rem; }
+.place-name { font: 700 clamp(1.5rem, 3.2vw, 2rem)/1.15 var(--serif); text-wrap: balance; }
+.place-text { color: var(--muted); max-width: 34rem; }
+.place-go { display: inline-flex; align-items: center; margin-top: auto; }
+.place-body .place-text { margin-bottom: 0.7rem; }
+
+/* ---------- Booking page: the month ---------- */
+.escape .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.esc-top { margin-top: 1.3rem; }
+.escape .cal-day { min-height: 5.4rem; }
+.chip-free { background: var(--add-bg); border-color: var(--add); color: var(--ink); }
+.chip-later { background: var(--paper); border-color: var(--rule); color: var(--muted); }
+.chip-mine { background: var(--eve); border-color: var(--eve); color: var(--accent-ink); }
+
+/* My bookings */
+.mine { background: var(--sheet); border: 1px solid var(--rule); border-top: 4px solid var(--accent); padding: 1rem 1.1rem 1.1rem; min-width: 0; }
+.mine-list { list-style: none; margin: 0.6rem 0 0.9rem; padding: 0; display: grid; gap: 0.6rem; }
+.ticket { border: 1px solid var(--rule); border-left: 4px solid var(--eve); background: var(--paper); padding: 0.6rem 0.8rem; }
+.ticket p { margin: 0.1rem 0; }
+.ticket-time { font-variant-numeric: tabular-nums; margin-right: 0.5rem; }
+.ticket-name { font-family: var(--serif); font-weight: 700; font-size: 1.08rem; }
+.linkish.small { font-size: 0.88rem; min-height: 1.8rem; }
+.mine-game { margin-top: 0.8rem; }
+.mine-game:hover { color: var(--ink); border-color: var(--ink); }
+
+/* ---------- Booking page: a day ---------- */
+.day { margin-top: 1.8rem; padding-top: 1rem; border-top: 3px double var(--ink); scroll-margin-top: 0; }
+.day:focus { outline: none; }
+.day h2 { font: 700 1.7rem/1.2 var(--serif); margin: 0; }
+.room { background: var(--sheet); border: 1px solid var(--rule); margin: 0 0 0.6rem; padding: 0.8rem 0.9rem; }
+.room h3 { font: 700 1.2rem/1.2 var(--serif); margin: 0.15rem 0 0; }
+.blurb { margin: 0.25rem 0 0; font-size: 0.88rem; line-height: 1.4; color: var(--muted); }
+.room-facts { display: flex; flex-wrap: wrap; gap: 0.1rem 0.9rem; margin: 0.4rem 0 0; font-size: 0.84rem; font-weight: 600; }
+.hard { display: inline-flex; align-items: center; gap: 0.45rem; }
+.pips { display: inline-flex; gap: 3px; }
+.pips i { width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1.5px solid var(--accent); }
+.pips i.on { background: var(--accent); }
+.room-shut { margin: 0; align-self: center; font-family: var(--serif); font-style: italic; color: var(--muted); font-size: 1.05rem; }
+.room.is-closed { border-style: dashed; background: transparent; }
+
+.slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.9rem, 1fr)); gap: 0.45rem; margin-top: 0.7rem; }
+.slot {
+  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.12rem;
+  min-width: 0; min-height: 4.4rem; padding: 0.35rem 0.4rem;
+  font: 0.75rem/1.2 var(--sans); text-align: left; color: var(--muted);
+  background: var(--paper); border: 1px solid var(--rule); border-radius: 5px;
+}
+.slot b { font-size: 0.88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.slot-word { font-weight: 600; }
+button.slot { cursor: pointer; }
+.slot-free { background: var(--add-bg); border-color: var(--add); color: var(--ink); }
+.slot-free .slot-word { color: var(--add); }
+.slot-free:hover { box-shadow: 0 0 0 2px var(--add); }
+.slot-mine { background: var(--eve); border-color: var(--eve); color: var(--accent-ink); }
+.slot-mine:hover { box-shadow: 0 0 0 2px var(--ink); }
+.slot-past { border-style: dashed; background: transparent; }
+.slot-mine.is-over { opacity: 0.7; }
+.hours { display: none; }
+
+/* Wide enough: every game sits at its own time along the day, so the stagger shows. */
+@media (min-width: 70rem) {
+  .room { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1rem; padding: 0.7rem 0.6rem 0.7rem 0.9rem; }
+  .slots { display: block; position: relative; margin: 0; min-height: 5.4rem; }
+  .slot { position: absolute; left: var(--at); width: var(--long); top: 0; bottom: 0; }
+  .hours {
+    display: block; position: sticky; top: 0; z-index: 2; height: 1.7rem;
+    margin: 0 calc(0.6rem + 1px) 0.3rem calc(0.9rem + 17.5rem + 1rem + 1px);
+    background: var(--paper); font: 600 0.74rem/1.7rem var(--sans); color: var(--muted);
+    box-shadow: -19.5rem 0 0 var(--paper);
+  }
+  .hours span { position: absolute; padding-left: 0.3rem; border-left: 1px solid var(--muted); }
+}
+
+/* ---------- The booking form ---------- */
+.form-box {
+  width: min(29rem, calc(100vw - 1.6rem)); max-height: calc(100vh - 1.6rem); overflow: auto;
+  padding: 1.2rem 1.3rem 1.3rem; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--rule); border-top: 4px solid var(--accent);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.35);
+}
+.form-box::backdrop { background: rgba(10, 8, 6, 0.55); }
+.form-box h2 { font: 700 1.6rem/1.2 var(--serif); margin: 0.3rem 0 0.1rem; }
+.form-when { margin: 0; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, auto)); gap: 0.5rem 1rem; margin: 0.9rem 0; padding: 0.7rem 0; border: solid var(--rule); border-width: 1px 0; }
+.facts dt { font: 600 0.68rem/1.4 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; font-size: 0.92rem; }
+.stepper { display: flex; align-items: center; gap: 0.5rem; }
+.stepper input { width: 4.2rem; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.stepper input::-webkit-inner-spin-button { display: none; }
+.stepper .cal-nav { flex: none; width: 2.75rem; height: 2.75rem; }
+.form-buttons { margin-top: 1rem; }
+
+@media (max-width: 36rem) {
+  .dot-free { background: var(--add); }
+  .dot-later { background: transparent; border: 1.5px solid var(--done); }
+  .dot-mine { background: var(--eve); width: 0.75rem; height: 0.75rem; }
+  .escape .cal-day { min-height: 3.6rem; }
+  .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .place { transition: none; } .place:hover { transform: none; } }

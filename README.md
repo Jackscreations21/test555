@@ -1,8 +1,15 @@
+# Midtown: the theatres and the escape rooms
+
+**The front page:** https://jackscreations21.github.io/test555/ has two choices:
+
+- **The theatres** (`theatres.html`): the show calendar. Most of this file is about that.
+- **The Trapdoor: escape rooms** (`escape.html`): see "The escape rooms' booking page" below.
+
 # Theater schedule
 
 The online schedule for **The Understudy** at the Van Wezel Performing Arts Hall (the virtual one, in the theater game).
 
-**The page:** https://jackscreations21.github.io/test555/
+**The page:** https://jackscreations21.github.io/test555/theatres.html
 
 It shows every performance on a month calendar (or as a list: the **Calendar | List** switch), with its curtain time and a "day sheet" of when things happen: when the tech crew arrive, when the actors start coming in, when the house opens, and so on. It also shows a live countdown to the next performance.
 
@@ -15,10 +22,13 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `schedule.json` | **The schedule itself. This is the file you edit.** |
 | `access.json` | The on/off switch for the 4-digit PIN. |
 | `edit.html`, `edit.js` | **The showtime editor**, a calendar you click on (see below). The easy way to change the schedule. |
-| `index.html`, `app.js`, `styles.css` | The schedule page. You should not need to touch these. |
+| `index.html`, `places.css`, `theme.js` | The front page with the two choices. `places.css` also styles the booking page. |
+| `theatres.html`, `app.js`, `styles.css` | The schedule page. You should not need to touch these. |
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
-| `test/calendar.test.js` | Checks for the calendar, run with `node test/calendar.test.js`. |
+| `escape.html`, `escape.js`, `escape-core.js` | The escape rooms' booking page; the rules are in `escape-core.js`. |
+| `data/` | Saved copies of the game's escape room files, used only when the game's own cannot be reached. |
+| `test/calendar.test.js`, `test/escape.test.js` | Checks, run with `node test/calendar.test.js` and `node test/escape.test.js`. |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
@@ -134,6 +144,25 @@ Please read this part.
 - **It is not real security.** This is a public website in a public repository. A 4-digit PIN has only 10,000 possible codes, and a determined person could try every one in a moment, or simply open the files in this repository and read them. The scrambled code in `access.json` does not prevent this.
 - **`schedule.json` is not behind the PIN, on purpose.** The game has to be able to download it, so anyone who knows its address can read it: https://jackscreations21.github.io/test555/schedule.json
 - So: **do not put anything private in the schedule.** Treat the PIN as a "staff only" sign on a door, not a lock.
+
+## The escape rooms' booking page
+
+Click a day on the calendar, then a green time, say how many are playing, and press **Book it**. To cancel, press
+**View or cancel** under My bookings.
+
+- **The rooms come from the game.** The page reads the game's own `rooms.json` and `complex.json`, so a new or changed
+  room shows up by itself. A room whose set has been taken out in the game shows "Closed: set in the store".
+- **The times come from the game too**, from its `assets/escape-rooms/schedule.json`: opening and closing, 60 minutes to
+  play, 15 to reset, each room's offset, how many days ahead can be booked (`bookAheadDays`, 2) and how close to the
+  start booking stops (`bookCutoffMin`, 60).
+- **Bookings stay in that browser on that device.** Nothing is sent anywhere. The game finds them because it is on the
+  same website; another browser or device will not see them.
+- To refresh the saved copies in `data/`: `node data/refresh.js <path to midtown_theater_gms>`.
+
+For the game side, both in localStorage: `midtown.escape.state` (the game writes) is
+`{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}`; `midtown.escape.bookings` (this page writes) is a list of
+`{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}`.
+Dates and times are the device's own clock.
 
 ## If the page looks out of date
 

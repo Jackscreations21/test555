@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="color-scheme" content="light dark">
+<title>The Trapdoor: book an escape room</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="places.css">
+<script>
+  // Apply a saved theme choice before first paint.
+  try { var t = localStorage.getItem('schedule-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body class="wide escape">
+<a class="skip" href="#main">Skip to the calendar</a>
+
+<header class="masthead">
+  <div class="masthead-row">
+    <p class="kicker">Escape rooms</p>
+    <div class="tools">
+      <a class="tool" href="./">All places</a>
+      <button type="button" id="theme-btn" class="tool" aria-label="Switch between light and dark theme">Theme</button>
+    </div>
+  </div>
+  <h1>The Trapdoor</h1>
+  <p class="venue" id="intro">Book a room</p>
+</header>
+
+<main id="main" tabindex="-1">
+  <p id="status" class="status" role="status">Opening the bookings…</p>
+  <div id="content" hidden>
+    <div class="cal-layout esc-top">
+      <section class="cal-main" aria-labelledby="cal-title">
+        <div class="cal-head">
+          <button type="button" class="cal-nav" id="cal-prev" aria-label="Previous month"><span aria-hidden="true">‹</span></button>
+          <h2 id="cal-title" class="cal-title" aria-live="polite">Calendar</h2>
+          <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
+          <button type="button" class="tool cal-todaybtn" id="cal-today">Today</button>
+        </div>
+        <p class="cal-key" aria-hidden="true">
+          <span class="chip chip-free"><b>Book now</b></span>
+          <span class="chip chip-later"><b>Opens later</b></span>
+          <span class="chip chip-mine"><b>Your game</b></span>
+        </p>
+        <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-title" aria-describedby="cal-help"></div>
+        <p class="hint small cal-help" id="cal-help">Click a day to see its games. With the keyboard: arrow keys move between days, Enter opens one, Page Up and Page Down change month.</p>
+      </section>
+      <section class="mine" aria-labelledby="mine-title">
+        <h2 id="mine-title" class="cal-detail-title">My bookings</h2>
+        <div id="mine"></div>
+        <p class="hint small">Your bookings are kept on this device, ready for you in the game.</p>
+        <a class="btn plain small mine-game" href="https://jackscreations21.github.io/midtown_theater_gms/midtown.html">Open the game</a>
+      </section>
+    </div>
+
+    <section id="day" class="day" aria-labelledby="day-title" tabindex="-1">
+      <h2 id="day-title"></h2>
+      <p id="day-sub" class="cal-detail-sub"></p>
+      <p id="day-note" class="notice" hidden></p>
+      <div id="day-rooms"></div>
+    </section>
+    <p class="sr-only" id="say" role="status" aria-live="polite"></p>
+  </div>
+</main>
+
+<dialog id="form-box" class="form-box" aria-labelledby="form-title">
+  <form id="form" novalidate>
+    <p class="label" id="form-room"></p>
+    <h2 id="form-title"></h2>
+    <p id="form-when" class="form-when"></p>
+    <dl id="form-facts" class="facts"></dl>
+    <div id="form-fields">
+      <div class="field">
+        <label class="field-label" for="f-players">Number of players</label>
+        <div class="stepper">
+          <button type="button" class="cal-nav" id="f-less" aria-label="One player fewer">−</button>
+          <input id="f-players" class="num" type="number" inputmode="numeric" step="1" required aria-describedby="f-range f-err">
+          <button type="button" class="cal-nav" id="f-more" aria-label="One player more">+</button>
+          <span class="hint small" id="f-range"></span>
+        </div>
+      </div>
+      <div class="field">
+        <label class="field-label" for="f-team">Team name <span class="hint small">(optional)</span></label>
+        <input id="f-team" type="text" maxlength="40" autocomplete="off">
+      </div>
+      <p id="form-warn" class="notice" hidden></p>
+    </div>
+    <p class="err" id="f-err" role="alert"></p>
+    <div class="quick form-buttons">
+      <button type="submit" class="btn" id="f-ok">Book it</button>
+      <button type="button" class="btn danger plain" id="f-cancel" hidden>Cancel this booking</button>
+      <button type="button" class="btn plain" id="f-close">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <p id="source"></p>
+  <p><a href="theatres.html">The theatres' calendar</a></p>
+</footer>
+
+<script src="schedule-core.js"></script>
+<script src="calendar-core.js"></script>
+<script src="calendar-view.js"></script>
+<script src="escape-core.js"></script>
+<script src="theme.js"></script>
+<script src="escape.js"></script>
+</body>
+</html>
