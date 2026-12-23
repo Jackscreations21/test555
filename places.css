@@ -1,4 +1,4 @@
-/* The front page (index.html) and the escape rooms' booking page (escape.html), on top of styles.css. */
+/* The front page (index.html) and The Trapdoor's page (trapdoor.html), on top of styles.css. */
 
 /* ---------- Front page ---------- */
 .places { display: grid; gap: 1.4rem; margin: 1.6rem 0 0; }
@@ -21,8 +21,43 @@
 .escape .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .esc-top { margin-top: 1.3rem; }
 .escape .cal-day { min-height: 5.4rem; }
+/* What kind of day it is, on the calendar, in the key and over the day below. */
+:root { --ext: #6b3fa0; --ext-bg: #ece2f7; --ext-ink: #3c2060; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ext: #c9a6f2; --ext-bg: #30214a; --ext-ink: #e9dcfb; } }
+:root[data-theme="dark"] { --ext: #c9a6f2; --ext-bg: #30214a; --ext-ink: #e9dcfb; }
+.day-weekday { background: var(--paper); border-color: var(--done); color: var(--ink); }
+.day-weekend { background: var(--mat-bg); border-color: var(--mat); color: var(--mat-ink); }
+.day-holiday { background: var(--eve-bg); border-color: var(--eve); color: var(--eve-ink); }
+.day-extended { background: var(--ext-bg); border-color: var(--ext); color: var(--ext-ink); }
+.escape .cal-chips .chip-word { white-space: normal; }
+.escape .cal-chips .chip-day { flex-direction: column; }
+.escape .cal-chips .chip-day b { white-space: normal; }
+.chip-day.day-extended { box-shadow: inset 0 0 0 1.5px var(--ext); }
 .chip-free { background: var(--add-bg); border-color: var(--add); color: var(--ink); }
-.chip-later { background: var(--paper); border-color: var(--rule); color: var(--muted); }
+.key-pair { display: inline-flex; align-items: center; gap: 0.35rem; }
+.dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; }
+.dot-free { background: var(--add); }
+.dot-mine { background: var(--eve); }
+.hrs { display: block; width: 100%; border-radius: 3px; padding: 0.12rem 0; font: 600 0.66rem/1.25 var(--sans); }
+.hrs span { display: block; }
+.hrs.is-past { opacity: 0.45; }
+
+/* Changing the hours */
+.switch { position: relative; display: inline-block; width: 1.9rem; height: 1.05rem; margin-right: 0.5rem; border-radius: 1rem; border: 1.5px solid currentColor; vertical-align: middle; }
+.switch::after { content: ""; position: absolute; left: 2px; top: 2px; bottom: 2px; aspect-ratio: 1; border-radius: 50%; background: currentColor; transition: left 0.15s; }
+[aria-checked="true"] .switch::after { left: calc(100% - 0.8rem); }
+.tool[role="switch"] { display: inline-flex; align-items: center; }
+.tool[aria-checked="true"] { background: var(--ext); border-color: var(--ext); color: var(--sheet); }
+.edit-bar { margin: 0 0 0.7rem; padding: 0.7rem 0.9rem 0.8rem; background: var(--sheet); border: 1px solid var(--ext); border-left-width: 4px; }
+.edit-bar p { margin: 0; }
+.edit-said { font-weight: 600; margin-top: 0.4rem !important; }
+.edit-said:empty { display: none; }
+.edit-days { display: flex; flex-wrap: wrap; gap: 0.35rem; list-style: none; margin: 0.4rem 0 0.6rem; padding: 0; }
+.edit-days button { font: 600 0.82rem/1 var(--sans); min-height: 2.25rem; padding: 0 0.7rem; border: 1px solid var(--ext); border-radius: 999px; background: var(--ext-bg); color: var(--ext-ink); cursor: pointer; }
+.editing .cal-day.can-extend:hover { box-shadow: inset 0 0 0 3px var(--ext); }
+.editing .cal-day.is-fixed { cursor: default; }
+.editing .cal-day.is-fixed .chip-day, .editing .cal-day.is-fixed .hrs { opacity: 0.55; }
+.editing .cal-grid { border-color: var(--ext); box-shadow: 0 0 0 1px var(--ext); }
 .chip-mine { background: var(--eve); border-color: var(--eve); color: var(--accent-ink); }
 
 /* My bookings */
@@ -40,6 +75,27 @@
 .day { margin-top: 1.8rem; padding-top: 1rem; border-top: 3px double var(--ink); scroll-margin-top: 0; }
 .day:focus { outline: none; }
 .day h2 { font: 700 1.7rem/1.2 var(--serif); margin: 0; }
+.day-badge { display: inline-block; margin-right: 0.6rem; padding: 0.15rem 0.55rem; border-left: 4px solid; border-radius: 4px; font-weight: 700; }
+
+/* One tab for each thing to do */
+.tabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.9rem 0 1rem; border-bottom: 1px solid var(--ink); }
+.tab {
+  display: flex; flex-direction: column; justify-content: center; gap: 0.1rem; min-height: 3rem; padding: 0.4rem 0.9rem; text-align: left;
+  font: 700 0.95rem/1.2 var(--sans); color: var(--ink); background: var(--sheet); cursor: pointer;
+  border: 1px solid var(--rule); border-bottom: 0; border-radius: 7px 7px 0 0;
+}
+.tab small { font: 600 0.74rem/1.2 var(--sans); color: var(--muted); }
+.tab:hover { border-color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+.tab[aria-selected="true"] small { color: inherit; opacity: 0.8; }
+#panel:focus { outline: none; }
+.panel-head { margin: 0; font: 700 1.25rem/1.25 var(--serif); }
+.panel-head small { font: 600 0.85rem var(--sans); color: var(--muted); margin-left: 0.4rem; }
+.part { margin: 1rem 0 0.4rem; font: 600 0.74rem/1.2 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.times { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: 0.45rem; }
+.times .slot { min-height: 3.4rem; }
+.big-note { font-family: var(--serif); font-size: 1.15rem; margin: 0.6rem 0; max-width: 40rem; }
+.field select { font: 1rem/1.3 var(--sans); width: 100%; min-height: 2.75rem; padding: 0.5rem 0.6rem; color: var(--ink); background: var(--paper); border: 1px solid var(--muted); border-radius: 6px; }
 .room { background: var(--sheet); border: 1px solid var(--rule); margin: 0 0 0.6rem; padding: 0.8rem 0.9rem; }
 .room h3 { font: 700 1.2rem/1.2 var(--serif); margin: 0.15rem 0 0; }
 .blurb { margin: 0.25rem 0 0; font-size: 0.88rem; line-height: 1.4; color: var(--muted); }
@@ -72,14 +128,15 @@ button.slot { cursor: pointer; }
 
 /* Wide enough: every game sits at its own time along the day, so the stagger shows. */
 @media (min-width: 70rem) {
-  .room { display: grid; grid-template-columns: 17.5rem minmax(0, 1fr); gap: 1rem; padding: 0.7rem 0.6rem 0.7rem 0.9rem; }
+  .room { display: grid; grid-template-columns: 15.5rem minmax(0, 1fr); gap: 1rem; padding: 0.7rem 0.6rem 0.7rem 0.9rem; }
   .slots { display: block; position: relative; margin: 0; min-height: 5.4rem; }
-  .slot { position: absolute; left: var(--at); width: var(--long); top: 0; bottom: 0; }
+  .slots .slot { position: absolute; left: var(--at); width: var(--long); top: 0; bottom: 0; padding: 0.3rem 0.22rem; font-size: 0.7rem; }
+  .slots .slot b { font-size: 0.76rem; letter-spacing: -0.01em; }
   .hours {
     display: block; position: sticky; top: 0; z-index: 2; height: 1.7rem;
-    margin: 0 calc(0.6rem + 1px) 0.3rem calc(0.9rem + 17.5rem + 1rem + 1px);
+    margin: 0 calc(0.6rem + 1px) 0.3rem calc(0.9rem + 15.5rem + 1rem + 1px);
     background: var(--paper); font: 600 0.74rem/1.7rem var(--sans); color: var(--muted);
-    box-shadow: -19.5rem 0 0 var(--paper);
+    box-shadow: -17.5rem 0 0 var(--paper);
   }
   .hours span { position: absolute; padding-left: 0.3rem; border-left: 1px solid var(--muted); }
 }
@@ -104,10 +161,13 @@ button.slot { cursor: pointer; }
 .form-buttons { margin-top: 1rem; }
 
 @media (max-width: 36rem) {
-  .dot-free { background: var(--add); }
-  .dot-later { background: transparent; border: 1.5px solid var(--done); }
-  .dot-mine { background: var(--eve); width: 0.75rem; height: 0.75rem; }
-  .escape .cal-day { min-height: 3.6rem; }
+  .escape .cal-day { min-height: 5.2rem; padding-left: 2px; padding-right: 2px; }
+  .escape .cal-dots { margin-top: 0.15rem; }
+  .escape .cal-head { flex-wrap: wrap; }
+  .escape .cal-head-tools { width: 100%; justify-content: space-between; }
+  .tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-bottom: 0; }
+  .tab { border-bottom: 1px solid var(--rule); border-radius: 7px; }
+  .times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (prefers-reduced-motion: reduce) { .place { transition: none; } .place:hover { transform: none; } }

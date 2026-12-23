@@ -1,4 +1,4 @@
-/* The month calendar on the page, shared by theatres.html (app.js), edit.html (edit.js) and escape.html (escape.js).
+/* The month calendar on the page, shared by theatres.html (app.js), edit.html (edit.js) and trapdoor.html (trapdoor.js).
    Draws one month as a 7-column grid (weeks start Sunday), with each day's shows as small chips
    (on a phone: dots and a count). Full keyboard use: arrow keys move a day or a week, Home/End go to
    the start/end of the week, Page Up/Page Down change month, Enter (or Space) opens a day.
@@ -23,7 +23,7 @@
        dayNote(date)      extra words for screen readers ('' if none)
        onOpen(date, e, showId)   a day (or one of its chips) was clicked or Enter was pressed
        onMonth()          the month shown changed (optional)
-     Only for a calendar of something other than shows (escape.html); left out, days read as shows:
+     Only for a calendar of something other than shows (trapdoor.html); left out, days read as shows:
        label(date, list)  the whole label for screen readers
        chip(x)            the element for one item of shows(date)
        dot(x)             its phone-width dot; with this given, no count is added after the dots */

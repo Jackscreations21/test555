@@ -1,4 +1,4 @@
-/* The Theme button on index.html and escape.html (the schedule page and the editor have their own,
+/* The Theme button on index.html and trapdoor.html (the schedule page and the editor have their own,
    and all of them remember the same choice). */
 (function () {
   'use strict';

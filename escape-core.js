@@ -1,10 +1,14 @@
 /* The escape rooms' booking rules: which rooms are in, when their games start, what can be booked,
-   and what counts as a good booking. Shared by escape.html (escape.js) and test/escape.test.js.
+   and what counts as a good booking. Shared by trapdoor.html (trapdoor.js), trapdoor-core.js and test/escape.test.js.
    No DOM, no storage, no clock of its own: the caller passes everything in.
 
    Dates are "YYYY-MM-DD", times "HH:MM" (24-hour, in the files only; the page shows am/pm).
    "Now" is { date, min }: the day and the minutes since midnight on this device's clock, which is
-   the clock the game runs on too. */
+   the clock the game runs on too.
+
+   The rooms keep the building's hours, which change from day to day (trapdoor-core.js). The page puts
+   them on the timetable as t.hours = function (date) { return { open, close } } (minutes after
+   midnight), as the game does; without it the timetable file's own open and close stand. */
 (function (root) {
   'use strict';
 
@@ -46,10 +50,16 @@
     return isWhole(o, 0) ? o : ((room - 1) % 5) * t.staggerMin;
   }
 
-  // A room's start times for a day: every game + reset, and the last game ends by closing time.
-  function startsFor(t, room) {
-    var out = [], step = t.gameMin + t.resetMin, last = toMin(t.close) - t.gameMin;
-    for (var m = toMin(t.open) + offsetOf(t, room); m <= last; m += step) out.push(toTime(m));
+  // The hours on a date: { open, close } in minutes after midnight.
+  function hoursOn(t, date) {
+    return (t.hours && date && t.hours(date)) || { open: toMin(t.open), close: toMin(t.close) };
+  }
+
+  // A room's start times on a date: from that day's opening (and the room's own offset), every
+  // game + reset, and the last game ends by that day's closing.
+  function startsFor(t, room, date) {
+    var out = [], step = t.gameMin + t.resetMin, h = hoursOn(t, date), last = h.close - t.gameMin;
+    for (var m = h.open + offsetOf(t, room); m <= last; m += step) out.push(toTime(m));
     return out;
   }
 
@@ -120,7 +130,7 @@
   // A room's games on a day: [{ start, state, booking }]. None for a room whose set is out.
   function slotsFor(t, room, date, now, bookings) {
     if (room.closed) return [];
-    return startsFor(t, room.number).map(function (start) {
+    return startsFor(t, room.number, date).map(function (start) {
       return { start: start, state: windowOf(t, date, start, now), booking: bookingAt(bookings, date, room.number, start) };
     });
   }
@@ -164,7 +174,7 @@
   // Checks everything again at the moment of booking. Returns { problem } or { booking }.
   function book(t, room, date, start, players, team, now, bookings) {
     if (room.closed) return { problem: 'This room is closed: its set is in the store.' };
-    if (startsFor(t, room.number).indexOf(start) < 0) return { problem: 'There is no game at that time.' };
+    if (startsFor(t, room.number, date).indexOf(start) < 0) return { problem: 'There is no game at that time.' };
     if (bookingAt(bookings, date, room.number, start)) return { problem: 'You already have this game.' };
     var w = windowOf(t, date, start, now);
     if (w === 'past') return { problem: 'This game has already started.' };
@@ -186,7 +196,7 @@
   }
 
   var api = {
-    DEFAULTS: DEFAULTS, toMin: toMin, toTime: toTime,
+    DEFAULTS: DEFAULTS, toMin: toMin, toTime: toTime, isTime: isTime, hoursOn: hoursOn,
     timetable: timetable, offsetOf: offsetOf, startsFor: startsFor, roomList: roomList,
     minutesUntil: minutesUntil, opensOn: opensOn, windowOf: windowOf, slotsFor: slotsFor, dayCount: dayCount,
     readBookings: readBookings, bySoonest: bySoonest, bookingAt: bookingAt,

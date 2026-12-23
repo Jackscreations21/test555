@@ -1,9 +1,9 @@
-# Midtown: the theatres and the escape rooms
+# Midtown: the theatres and The Trapdoor
 
 **The front page:** https://jackscreations21.github.io/test555/ has two choices:
 
 - **The theatres** (`theatres.html`): the show calendar. Most of this file is about that.
-- **The Trapdoor: escape rooms** (`escape.html`): see "The escape rooms' booking page" below.
+- **The Trapdoor** (`trapdoor.html`): its opening hours and booking. See "The Trapdoor's calendar" below. The old address `escape.html` still works and goes to its escape rooms.
 
 # Theater schedule
 
@@ -22,13 +22,15 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `schedule.json` | **The schedule itself. This is the file you edit.** |
 | `access.json` | The on/off switch for the 4-digit PIN. |
 | `edit.html`, `edit.js` | **The showtime editor**, a calendar you click on (see below). The easy way to change the schedule. |
-| `index.html`, `places.css`, `theme.js` | The front page with the two choices. `places.css` also styles the booking page. |
+| `index.html`, `places.css`, `theme.js` | The front page with the two choices. `places.css` also styles The Trapdoor's page. |
 | `theatres.html`, `app.js`, `styles.css` | The schedule page. You should not need to touch these. |
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
-| `escape.html`, `escape.js`, `escape-core.js` | The escape rooms' booking page; the rules are in `escape-core.js`. |
-| `data/` | Saved copies of the game's escape room files, used only when the game's own cannot be reached. |
-| `test/calendar.test.js`, `test/escape.test.js` | Checks, run with `node test/calendar.test.js` and `node test/escape.test.js`. |
+| `trapdoor.html`, `trapdoor.js` | The Trapdoor's calendar and booking page. |
+| `trapdoor-core.js`, `escape-core.js` | Its rules: opening hours, extended days, lanes, matches, tee times and party rooms; and the escape rooms. |
+| `escape.html` | The old address: goes to `trapdoor.html#escape`. |
+| `data/` | Saved copies of the game's files about The Trapdoor, used only when the game's own cannot be reached. |
+| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
@@ -145,24 +147,47 @@ Please read this part.
 - **`schedule.json` is not behind the PIN, on purpose.** The game has to be able to download it, so anyone who knows its address can read it: https://jackscreations21.github.io/test555/schedule.json
 - So: **do not put anything private in the schedule.** Treat the PIN as a "staff only" sign on a door, not a lock.
 
-## The escape rooms' booking page
+## The Trapdoor's calendar
 
-Click a day on the calendar, then a green time, say how many are playing, and press **Book it**. To cancel, press
-**View or cancel** under My bookings.
+Every day on the calendar shows its hours and what kind of day it is: a weekday, a weekend, a holiday week (with its name) or
+a day you extended.
 
-- **The rooms come from the game.** The page reads the game's own `rooms.json` and `complex.json`, so a new or changed
-  room shows up by itself. A room whose set has been taken out in the game shows "Closed: set in the store".
-- **The times come from the game too**, from its `assets/escape-rooms/schedule.json`: opening and closing, 60 minutes to
-  play, 15 to reset, each room's offset, how many days ahead can be booked (`bookAheadDays`, 2) and how close to the
-  start booking stops (`bookCutoffMin`, 60).
-- **Bookings stay in that browser on that device.** Nothing is sent anywhere. The game finds them because it is on the
-  same website; another browser or device will not see them.
+### Extending the hours of a day
+
+1. Press **Edit hours** above the calendar.
+2. Click a weekday. It turns purple and gets the long weekend hours. Click it again to put it back.
+3. **Undo** takes back the last change; **Clear all my extended days** takes them all off (Undo brings them back).
+4. Press **Edit hours** again when you are done.
+
+Weekends and holiday weeks have the long hours already and cannot be switched. If you have a booking that no longer fits
+after a change, the page tells you. Your extended days are kept in that browser on that device, ready for the game.
+
+### Booking
+
+Click a day, pick a tab (escape rooms, bowling, laser tag, mini golf, party rooms), click a green time, say how many people,
+and press **Book it**. The arcade needs no booking. To cancel, press **View or cancel** under My bookings. Something the game has
+not opened yet says "Opening soon", and opens here by itself when it opens there.
+
+### Where it all comes from
+
+- **The hours and holiday weeks** are the game's `assets/trapdoor/hours.json`; the attractions, their sizes and times its
+  `assets/trapdoor/venue.json` (`book`, and `ready`); the escape rooms its `assets/escape-rooms/` files. Change them there and this
+  page follows.
+- **The escape rooms' games start from that day's opening time**, so a long day has different times from a short one.
+- **How far ahead:** `bookAheadDays` (2) and `bookCutoffMin` (60) in the game's `assets/escape-rooms/schedule.json`, for everything,
+  unless an attraction's `book` has its own.
+- **The party rooms** have no booking rule in the game yet. Until `venue.json` has an `attractions.party` with a `book`, the page uses
+  its own: 4 to 10 people, 90 minutes, every two hours from opening (`PARTY` in `trapdoor-core.js`).
 - To refresh the saved copies in `data/`: `node data/refresh.js <path to midtown_theater_gms>`.
 
-For the game side, both in localStorage: `midtown.escape.state` (the game writes) is
-`{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}`; `midtown.escape.bookings` (this page writes) is a list of
-`{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}`.
-Dates and times are the device's own clock.
+For the game side, all in localStorage, dates and times on the device's own clock:
+
+| Key | Who writes it | What it is |
+| --- | --- | --- |
+| `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", …]`, the extended days, in order |
+| `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
+| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag and golf |
+| `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
 
 ## If the page looks out of date
 
