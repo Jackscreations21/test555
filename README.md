@@ -31,7 +31,7 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `game-files.js`, `front.js` | Fetching the game's files; the "Opening soon" on the front page's card. |
 | `escape.html` | The old address: goes to `trapdoor.html#escape`. |
 | `data/` | Saved copies of the game's files about The Trapdoor, used only when the game's own cannot be reached. |
-| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js`, `node test/day.test.js` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
+| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js`, `node test/day.test.js <path to midtown_theater_gms>` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
@@ -184,8 +184,8 @@ Press **The whole day** above the tabs to see everything that happens on the day
 floor by floor, or in **One list by time**. Pick a floor to see only that one. Rows with an arrow open to show every single time. Today has a "Now"
 line, your own bookings are filled in, and **Print** puts it on paper. "About" marks a time that is an estimate.
 
-The list is the game's own (`daySchedule` in its `assets/trapdoor/schedule.js`) once the game has it and says when it opens; until then
-`day-core.js` works it out from the game's hours, booking rules, escape timetable and staff list (`staff/roster.json`).
+The list is the game's own (`daySchedule` in its `assets/trapdoor/schedule.js`, see its `docs/trapdoor/day-schedule.md`). When that cannot be
+reached, and for anything the game has not opened yet, `day-core.js` works it out from the same files.
 
 ### Where it all comes from
 
@@ -195,8 +195,6 @@ The list is the game's own (`daySchedule` in its `assets/trapdoor/schedule.js`) 
 - **The escape rooms' games start from that day's opening time**, so a long day has different times from a short one.
 - **How far ahead:** `bookAheadDays` (2) and `bookCutoffMin` (60) in the game's `assets/escape-rooms/schedule.json`, for everything,
   unless an attraction's `book` has its own.
-- **The party rooms** have no booking rule in the game yet. Until `venue.json` has an `attractions.party` with a `book`, the page uses
-  its own: 4 to 10 people, 90 minutes, every two hours from opening (`PARTY` in `trapdoor-core.js`).
 - To refresh the saved copies in `data/`: `node data/refresh.js <path to midtown_theater_gms>`.
 
 For the game side, all in localStorage, dates and times on the device's own clock:
@@ -206,7 +204,7 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", …]`, the extended days, in order |
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
 | `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
-| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag and golf; for the karts 0 is gas and 1 electric |
+| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) |
 | `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
 
 ## If the page looks out of date

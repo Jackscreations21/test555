@@ -5,7 +5,7 @@
 
    The hours come from the game's hours.json and the booking rules from its venue.json; nothing here
    knows an opening time. The day rule is the one in the game's hours.js, the slot rules those of its
-   crowd.js: test/trapdoor.test.js compares them when it is given a checkout of the game.
+   bookings.js: test/trapdoor.test.js compares them when it is given a checkout of the game.
 
    Dates are "YYYY-MM-DD", starts "HH:MM" (24-hour, in the files only), hours minutes after midnight. */
 (function (root) {
@@ -161,22 +161,6 @@
 
   /* ---------- the attractions ---------- */
   var KINDS = ['escape', 'bowling', 'arcade', 'lasertag', 'minigolf', 'karts', 'party'];
-  // The party rooms are in venue.json as rooms, without a booking rule. This one stands in until it
-  // has an attractions.party of its own: an hour and a half, then half an hour to clear up.
-  var PARTY = { name: 'Party rooms', sign: '', floor: 'f1', ready: true,
-    book: { unit: 'room', minParty: 4, maxParty: 10, slotMinutes: 90, everyMinutes: 120, walkIn: false } };
-
-  // Until venue.json has the go-karts they are listed with the numbers the game's plan for them has
-  // (its assets/trapdoor/karts/site.json), and cannot be booked.
-  var KARTS = { name: 'Go-karts', sign: 'THE BACK LOT', floor: 'yard', ready: false,
-    book: { unit: 'session', units: 1, minParty: 1, maxParty: 7, minPlayers: 3, slotMinutes: 15, everyMinutes: 15, firstAfterOpen: 15, lastBeforeClose: 30,
-      walkIn: true, types: ['gas', 'electric'], pattern: ['gas', 'electric', 'gas', 'open', 'electric', 'gas', 'electric', 'open'] } };
-  function withKarts(items) {
-    if (items.some(function (i) { return i.kind === 'karts'; })) return items;
-    var at = items.length && items[items.length - 1].kind === 'party' ? items.length - 1 : items.length;
-    return items.slice(0, at).concat(itemOf('karts', KARTS, 'Courtyard', null), items.slice(at));
-  }
-
   // The building's levels from the top down, then outside: [{ id, name }].
   function readFloors(file, items) {
     var list = levels(file, 'floors').sort(function (a, b) { return (b.level || 0) - (a.level || 0); }).concat(levels(file, 'outdoor'))
@@ -189,39 +173,39 @@
   // Its floors, and the places outside the building ("outdoor"), if it has any.
   function levels(file, key) { return (isObj(file) && Array.isArray(file[key]) ? file[key] : []).filter(isObj); }
   function floorName(f) { return String(f.name || '').split(':')[0].replace(/^The c/, 'C'); }
-  function itemOf(kind, a, where, units) {
-    var it = { kind: kind, name: String(a.name || kind), sign: String(a.sign || ''), floor: a.floor || '', floorName: where, ready: a.ready === true, rule: null, glowFrom: esc.isTime(a.glowFrom) ? a.glowFrom : null };
+  function itemOf(kind, a, where) {
+    var it = { kind: kind, name: String(a.name || kind), sign: String(a.sign || ''), floor: a.floor || '', floorName: where, ready: a.ready === true, routines: isObj(a.routines) ? a.routines : null, rule: null, glowFrom: esc.isTime(a.glowFrom) ? a.glowFrom : null };
     if (it.sign.toLowerCase() === it.name.toLowerCase()) it.sign = '';
-    if (kind !== 'escape') it.rule = readRule(isObj(a.book) ? a.book : {}, units);
+    if (kind !== 'escape') it.rule = readRule(kind, isObj(a.book) ? a.book : {});
     return it;
   }
 
   /* venue.json → the things to do, in KINDS order, or null if it is not usable:
        { kind, name, sign, floor, floorName, ready, rule }, with rule null for the escape rooms and
-       { unit, units, stagger, min, max, need, every, play, tidy, slot, first, last, types, pattern, walkIn, capacity, stay, ahead, cutoff }
+       { unit, units, stagger, min, max, need, every, play, tidy, slot, first, last, pattern, walkIn, capacity, stay, ahead, cutoff }
        units 0: nothing to book (the arcade). ahead and cutoff are null where the file leaves them out. */
   function readVenue(file) {
     if (!isObj(file) || !isObj(file.attractions)) return null;
     var floors = {}, A = file.attractions;
     levels(file, 'floors').concat(levels(file, 'outdoor')).forEach(function (f) { floors[f.id] = floorName(f); });
-    var rooms = isObj(file.rooms) && isObj(file.rooms.f1) ? Object.keys(file.rooms.f1).filter(function (k) { return /^party-\d+$/.test(k); }).length : 0;
     return KINDS.map(function (kind) {
       var a = isObj(A[kind]) ? A[kind] : null;
-      if (kind === 'party' && !(a && isObj(a.book)) && rooms) a = PARTY;
       if (!a) return null;
-      var it = itemOf(kind, a, floors[a.floor] || (kind === 'karts' ? 'Courtyard' : ''), a === PARTY ? rooms : null);
+      var it = itemOf(kind, a, floors[a.floor] || '');
       return it.rule && it.rule.units && !(it.rule.play && it.rule.every) ? null : it;
     }).filter(Boolean);
   }
-  function readRule(b, units) {
+  // play is how long they are at it, as the game counts it: a match and its minute's start, a kart heat,
+  // a round, an hour's lane. tidy: vests or putters are back by closing.
+  function readRule(kind, b) {
     var min = whole(b.minParty, 1, 1), slot = whole(b.slotMinutes, 1, 0), round = whole(b.roundMinutes, 1, 0);
     return {
-      unit: typeof b.unit === 'string' ? b.unit : '', units: units === null ? whole(b.units, 0, 0) : units, stagger: whole(b.staggerUnits, 1, 1),
+      unit: typeof b.unit === 'string' ? b.unit : '', units: whole(b.units, 0, 0), stagger: whole(b.staggerUnits, 1, 1),
       min: min, max: Math.max(min, whole(b.maxParty, 1, min)), need: whole(b.minPlayers, 1, 0),
-      every: whole(b.everyMinutes, 1, slot), slot: slot, play: round || slot,
-      tidy: round ? whole(b.leaveAfter, 0, 0) : 0,   // a round of golf is off the course, putters back, by closing
+      every: whole(b.everyMinutes, 1, slot), slot: slot, play: kind === 'lasertag' ? whole(b.playMinutes, 1, slot) + 1 : kind === 'karts' ? whole(b.heatMinutes, 1, slot) : round || slot,
+      tidy: kind === 'lasertag' || kind === 'minigolf' ? whole(b.leaveAfter, 0, 0) : 0,
       first: whole(b.firstAfterOpen, 0, 0), last: whole(b.lastBeforeClose, 0, null),
-      types: Array.isArray(b.types) ? b.types : null, pattern: Array.isArray(b.pattern) && b.pattern.length ? b.pattern : null,
+      pattern: Array.isArray(b.pattern) && b.pattern.length ? b.pattern : null,
       walkIn: b.walkIn === true, capacity: whole(b.capacity, 1, 0),
       stay: Array.isArray(b.stayMinutes) && isWhole(b.stayMinutes[0], 1) && isWhole(b.stayMinutes[1], 1) ? b.stayMinutes : null,
       ahead: whole(b.bookAheadDays, 0, null), cutoff: whole(b.bookCutoffMin, 0, null)
@@ -241,21 +225,20 @@
     for (var m = from; m + rule.play + rule.tidy <= day.close; m += rule.every) if (m >= day.open) out.push(toTime(m));
     return out;
   }
-  // What the karts' session at that time is: one of the rule's types, or 'open' (time trials, not booked).
+  // What the karts' session at that time is: 'gas', 'electric', or 'open' (time trials, not booked); '' without a pattern.
   function typeAt(rule, day, start) {
     return rule.pattern ? String(rule.pattern[Math.round((toMin(start) - day.open - rule.first) / rule.every) % rule.pattern.length]) : '';
   }
   function typeName(type) { return type.charAt(0).toUpperCase() + type.slice(1); }
   // The units (0 is the first) that start at that time: with a stagger, lanes take turns.
   function unitsAt(rule, day, start) {
-    if (rule.pattern) { var t = (rule.types || []).indexOf(typeAt(rule, day, start)); return t < 0 ? [] : [t]; }   // the unit is the type: 0 gas, 1 electric
+    if (typeAt(rule, day, start) === 'open') return [];
     var turn = Math.round((toMin(start) - Math.floor(day.open / 60) * 60) / rule.every) % rule.stagger, out = [];
     for (var u = turn; u < rule.units; u += rule.stagger) out.push(u);
     return out;
   }
   // "Lane 3", "Room 1"; '' where there is only one of them.
   function unitName(rule, unit) {
-    if (rule.pattern) return typeName(String((rule.types || [])[unit] || ''));
     return rule.units > 1 ? rule.unit.charAt(0).toUpperCase() + rule.unit.slice(1) + ' ' + (unit + 1) : '';
   }
 
@@ -347,7 +330,7 @@
     KINDS: KINDS, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, clock: clock,
     readExtended: readExtended, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
     readOpens: readOpens, isOpen: isOpen, opensWords: opensWords, difference: difference, undoChange: undoChange,
-    readVenue: readVenue, withKarts: withKarts, readFloors: readFloors, shut: shut, startsFor: startsFor, unitsAt: unitsAt, typeAt: typeAt, typeName: typeName, unitName: unitName,
+    readVenue: readVenue, readFloors: readFloors, shut: shut, startsFor: startsFor, unitsAt: unitsAt, typeAt: typeAt, typeName: typeName, unitName: unitName,
     readBookings: readBookings, fits: fits, slotsFor: slotsFor, windowFor: windowFor, playersProblem: playersProblem, book: book,
     everything: everything, clashes: clashes
   };

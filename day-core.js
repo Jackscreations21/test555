@@ -27,9 +27,6 @@
   var EARLY_DOORS = 20;              // the game's guide: the doors open early for the first escape teams
   var LAST_IN = 20, LOCK_AFTER = 12; // guesses: last entry before closing, the doors locked after it
   var GLOW_FROM = '18:00';           // the game's bowling, unless venue.json says
-  // The karts' garage, minutes from opening and from the start of the last session (the game's karts/rule.js).
-  var GARAGE = { doorsUp: -28, out: -17, ready: -11, walk: -5, back: 14, away: 22, tucked: 25, dark: 28 };
-
   /* w: { date, day (from trap.dayOf, with karts), items, floors, rooms, timetable, roster (or null),
           bookings: [{ start, minutes, floor, title, words, room }] (his, that still have their place),
           game: the game's own list for this day, or null } → entries in order */
@@ -118,15 +115,14 @@
 
     /* the go-karts */
     var k = item('karts'), R = k && q.karts ? races(k, q) : [];
-    if (R.length) {
-      var z = R[R.length - 1].start, soon = { soon: !k.ready };
-      add(q.open + GARAGE.doorsUp, q.open + GARAGE.out, k.floor, 'The karts come out of the garage', 'garage', soon);
-      add(q.open + GARAGE.out, q.open + GARAGE.ready, k.floor, 'Tyres checked, gas karts fuelled, electric karts unplugged', 'garage', soon);
-      add(q.open + GARAGE.ready, q.open + GARAGE.walk, k.floor, 'A marshal walks the track', 'staff', soon);
-      out = out.concat(R);
-      add(z + GARAGE.back, z + GARAGE.away, k.floor, 'The karts go back into the garage', 'garage', soon);
-      add(z + GARAGE.away, z + GARAGE.tucked, k.floor, 'Electric karts on charge, fuel shut off, covers on', 'garage', soon);
-      add(z + GARAGE.tucked, z + GARAGE.dark, k.floor, 'Garage doors down, lights out', 'garage', soon);
+    out = out.concat(R);
+    if (R.length && k.routines) {   // minutes from opening, then from the start of the last session
+      var z = R[R.length - 1].start, r = k.routines, soon = { soon: !k.ready };
+      [[q.open, r.kartsOut, 'The karts come out of the garage'], [q.open, r.tyresFuelUnplug, 'Tyres checked, gas karts fuelled, electric karts unplugged'],
+        [q.open, r.trackWalk, 'A marshal walks the track'], [z, r.kartsBackIn, 'The karts go back into the garage'],
+        [z, r.chargeAndCovers && [r.chargeAndCovers[0], r.lightsOff], 'Electric karts on charge, fuel shut off, covers on, garage doors down']].forEach(function (x) {
+        if (Array.isArray(x[1])) add(x[0] + x[1][0], x[0] + x[1][1], k.floor, x[2], 'garage', soon);
+      });
     }
     return out;
   }

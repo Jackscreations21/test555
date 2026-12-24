@@ -113,8 +113,8 @@ test('a booking is taken or refused by that day\'s own games', function () {
 /* ---------- lanes, matches, tee times, party rooms ---------- */
 test('the game\'s attractions, in order, with ready as the game says', function () {
   var v = trap.readVenue(VENUE);
-  eq(v.map(function (i) { return i.kind; }), ['escape', 'bowling', 'arcade', 'lasertag', 'minigolf', 'party']);
-  v.forEach(function (i) { if (i.kind !== 'party') assert.strictEqual(i.ready, VENUE.attractions[i.kind].ready, i.kind); });
+  eq(v.map(function (i) { return i.kind; }), ['escape', 'bowling', 'arcade', 'lasertag', 'minigolf', 'karts', 'party']);
+  v.forEach(function (i) { assert.strictEqual(i.ready, VENUE.attractions[i.kind].ready, i.kind); });
   assert.strictEqual(item('bowling', v).floorName, '4th floor');
 });
 test('bowling: every half hour, odd lanes on the hour and even ones on the half, last off by closing', function () {
@@ -124,20 +124,15 @@ test('bowling: every half hour, odd lanes on the hour and even ones on the half,
   eq(trap.unitsAt(r, WEEKDAY, '10:00'), [0, 2, 4, 6, 8, 10]); eq(trap.unitsAt(r, WEEKDAY, '10:30'), [1, 3, 5, 7, 9, 11]);
   assert.strictEqual(trap.unitName(r, 2), 'Lane 3');
 });
-test('laser tag every 20 minutes; golf every 10 with the last round finished by closing', function () {
+test('laser tag every 30 minutes; golf every 8 with the last round finished by closing', function () {
   var l = trap.startsFor(item('lasertag').rule, WEEKDAY), g = trap.startsFor(item('minigolf').rule, WEEKDAY);
-  eq(l.slice(0, 3), ['10:00', '10:20', '10:40']); assert.strictEqual(l.pop(), '19:40');
-  eq(g.slice(0, 2), ['10:00', '10:10']); assert.strictEqual(g.pop(), '19:10');   // 42 minutes and 3 to hand the putters back
+  eq(l.slice(0, 3), ['10:00', '10:30', '11:00']); assert.strictEqual(l.pop(), '19:30');
+  eq(g.slice(0, 2), ['10:00', '10:08']); assert.strictEqual(g.pop(), '19:12');   // 42 minutes and 3 to hand the putters back
 });
-test('party rooms: two rooms from the building\'s plan; a rule of the game\'s own takes over', function () {
+test('party rooms: two rooms, by the game\'s own rule', function () {
   var p = item('party');
-  assert.strictEqual(p.rule.units, 2);
-  eq(trap.startsFor(p.rule, WEEKDAY), ['10:00', '12:00', '14:00', '16:00', '18:00']);
-  var f = copy(ALL_READY); f.attractions.party = { ready: false, name: 'Parties', floor: 'f1', book: { unit: 'room', units: 2, minParty: 6, maxParty: 12, slotMinutes: 60, everyMinutes: 60 } };
-  var q = item('party', trap.readVenue(f));
-  eq([q.name, q.ready, q.rule.min, q.rule.max, q.rule.play], ['Parties', false, 6, 12, 60]);
-  delete f.attractions.party; delete f.rooms;
-  assert.strictEqual(item('party', trap.readVenue(f)), undefined);
+  eq([p.rule.units, p.rule.min, p.rule.max, p.rule.play], [2, 4, 10, 90]);
+  eq(trap.startsFor(p.rule, WEEKDAY), ['10:00', '12:00', '14:00', '16:00', '18:00']); eq(trap.unitsAt(p.rule, WEEKDAY, '12:00'), [0, 1]);
 });
 test('the arcade is walk-in: nothing to book', function () {
   var a = item('arcade');
@@ -153,7 +148,7 @@ test('a booking has exactly the shape written for the game', function () {
     { id: '2026-12-16-bowling-2-1500', kind: 'bowling', unit: 2, date: D, start: '15:00', players: 4, team: 'The Foxes' });
 });
 test('too few or too many people is refused, both ends are fine', function () {
-  [['bowling', 1, 6, '15:00', 2], ['lasertag', 1, 16, '15:00', 0], ['minigolf', 1, 4, '15:10', 0], ['party', 4, 10, '16:00', 1]].forEach(function (x) {
+  [['bowling', 1, 6, '15:00', 2], ['lasertag', 1, 16, '15:00', 0], ['minigolf', 1, 4, '15:12', 0], ['party', 4, 10, '16:00', 1]].forEach(function (x) {
     function p(n) { return tryBook(x[0], { players: n, start: x[3], unit: x[4] }).problem; }
     assert.strictEqual(p(x[1]), undefined, x[0]); assert.strictEqual(p(x[2]), undefined, x[0]);
     assert.ok(p(x[1] - 1), x[0]); assert.ok(p(x[2] + 1), x[0]); assert.ok(p(NaN)); assert.ok(p(1.5));
@@ -222,31 +217,22 @@ test('the next kart day: the coming weekend or a marked day before it, never bef
   eq(trap.nextKartDay(H, '2027-01-04', [], undefined), '2027-01-09'); eq(trap.nextKartDay(H, '2027-01-04', [KDAY], undefined), KDAY);
   eq(trap.nextKartDay(H, '2027-01-04', [], '2027-01-10'), '2027-01-10'); eq(trap.nextKartDay(H, '2027-01-04', [], null), null);
 });
-test('the go-karts are listed before the game has them, not open, and the game\'s own entry wins', function () {
-  var v = trap.withKarts(trap.readVenue(VENUE)), k = item('karts', v);
-  assert.strictEqual(k.ready, false); assert.strictEqual(v[v.length - 1].kind, 'party');
-  var f = copy(ALL_READY); f.attractions.karts = KARTS;
-  var g = trap.withKarts(trap.readVenue(f));
-  assert.strictEqual(g.filter(function (i) { return i.kind === 'karts'; }).length, 1); eq([item('karts', g).ready, item('karts', g).rule.max], [true, 6]);
-});
-var KARTS = { ready: true, name: 'Go-karts', floor: 'yard', book: { unit: 'race', units: 1, minParty: 1, maxParty: 6, slotMinutes: 15, everyMinutes: 15 } };
 test('karts are booked only on a day they run', function () {
-  var f = copy(ALL_READY); f.attractions.karts = KARTS;
-  var it = item('karts', trap.readVenue(f)), on = trap.dayOf(H, KDAY, [], [KDAY]), off = trap.dayOf(H, KDAY, [], []), w = { date: KDAY, start: '15:00', unit: 0, players: 2 };
+  var it = item('karts'), on = trap.dayOf(H, KDAY, [], [KDAY]), off = trap.dayOf(H, KDAY, [], []), w = { date: KDAY, start: '15:15', unit: 0, players: 2 };
   var b = trap.book(it, on, w, at(KDAY, '10:00'), [], T).booking;
   assert.strictEqual(b.kind, 'karts'); eq(trap.readBookings(JSON.stringify([b])), [b]);
   assert.ok(/do not run/.test(trap.book(it, off, w, at(KDAY, '10:00'), [], T).problem));
   eq(trap.slotsFor(it, off, KDAY, at(KDAY, '10:00'), [], T), []); assert.strictEqual(trap.fits(it, off, b), false); assert.strictEqual(trap.fits(it, on, b), true);
 });
 
-test('kart sessions: gas and electric turn about, open track is not booked, the unit is the type', function () {
-  var it = item('karts', trap.withKarts(trap.readVenue(VENUE))), r = it.rule, on = trap.dayOf(H, KDAY, [], [KDAY]), s = trap.startsFor(r, on);
+test('kart sessions: gas and electric turn about, open track is not booked', function () {
+  var it = item('karts'), r = it.rule, on = trap.dayOf(H, KDAY, [], [KDAY]), s = trap.startsFor(r, on);
   eq([s[0], s[1], s[s.length - 1]], ['10:15', '10:30', '19:30']);
   eq(s.slice(0, 5).map(function (x) { return trap.typeAt(r, on, x); }), ['gas', 'electric', 'gas', 'open', 'electric']);
-  eq(s.slice(0, 4).map(function (x) { return trap.unitsAt(r, on, x); }), [[0], [1], [0], []]); assert.strictEqual(trap.unitName(r, 1), 'Electric');
-  it = Object.assign({}, it, { ready: true });
-  function go(start, unit) { return trap.book(it, on, { date: KDAY, start: start, unit: unit, players: 2 }, at(KDAY, '08:00'), [], T); }
-  assert.ok(go('10:30', 1).booking); assert.ok(go('10:30', 0).problem); assert.ok(go('11:00', 0).problem);
+  eq(s.slice(0, 4).map(function (x) { return trap.unitsAt(r, on, x); }), [[0], [0], [0], []]);
+  function go(start) { return trap.book(it, on, { date: KDAY, start: start, unit: 0, players: 2 }, at(KDAY, '08:00'), [], T); }
+  assert.ok(go('10:30').booking); assert.ok(go('11:00').problem);
+  assert.strictEqual(item('karts', trap.readVenue(VENUE)).ready, VENUE.attractions.karts.ready);
 });
 
 /* ---------- not open yet ---------- */
@@ -269,7 +255,7 @@ test('nothing can be booked for a day before it opens; from that day on it is as
 /* ---------- against the game's own code ---------- */
 var GAME = process.argv[2];
 function game(name) { return path.join(GAME, 'assets', name); }
-function load(name) { return import('data:text/javascript;base64,' + Buffer.from(fs.readFileSync(game(name), 'utf8')).toString('base64')); }
+function load(name) { return import(require('url').pathToFileURL(path.resolve(game(name))).href); }
 function json(name) { return JSON.parse(fs.readFileSync(game(name), 'utf8')); }
 if (GAME) {
   var EXT = ['2026-12-16', '2027-01-06', '2027-03-09', '2028-02-29', '2027-01-09'];
@@ -314,11 +300,41 @@ if (GAME) {
       });
     });
   });
+  test('GAME: every start of every lane, room and session, whatever the hours, is the game\'s; so is how long it lasts', async function () {
+    var B = await load('trapdoor/bookings.js'), V = json('trapdoor/venue.json');
+    trap.readVenue(V).forEach(function (it) {
+      if (!it.rule || !it.rule.units) return;
+      var b = V.attractions[it.kind].book;
+      assert.strictEqual(it.rule.play, B.lasts(it.kind, b), it.kind);
+      [[600, 1200], [480, 1380], [570, 1215], [495, 1405]].forEach(function (h) {
+        var q = { open: h[0], close: h[1] }, starts = trap.startsFor(it.rule, q);
+        for (var u = 0; u < it.rule.units; u++) eq(starts.filter(function (s) { return it.kind === 'karts' || trap.unitsAt(it.rule, q, s).indexOf(u) >= 0; }).map(esc.toMin), B.startsOf(it.kind, b, q, u), it.kind + ' ' + u + ' ' + h);
+        if (it.kind === 'karts') starts.forEach(function (s) { assert.strictEqual(trap.typeAt(it.rule, q, s), B.kartType(b, q, esc.toMin(s))); });
+      });
+    });
+    assert.strictEqual(V.attractions.karts.days.key, trap.KART_KEY); assert.strictEqual(V.attractions.karts.days.max, trap.KART_MAX);
+  });
+  test('GAME: every booking this page can make is one the game takes', async function () {
+    var B = await load('trapdoor/bookings.js'), V = json('trapdoor/venue.json'), n = 0;
+    Object.keys(V.attractions).forEach(function (k) { V.attractions[k].ready = true; });
+    trap.readVenue(V).forEach(function (it) {
+      if (!it.rule || !it.rule.units) return;
+      ['2027-01-06', '2027-01-09'].forEach(function (d) {
+        var day = trap.dayOf(H, d, [], ['2027-01-06']), made = [];
+        trap.startsFor(it.rule, day).forEach(function (s) { trap.unitsAt(it.rule, day, s).forEach(function (u) {
+          made.push(trap.book(it, day, { date: d, start: s, unit: u, players: it.rule.max, team: 'Foxes' }, at(dates.addDays(d, -1), '09:00'), [], T).booking);
+        }); });
+        var got = B.bookedOn(JSON.stringify(made), d, day, V);
+        assert.ok(made.length); eq([got.bad, got.ok.length], [0, made.length], it.kind); n += made.length;
+      });
+    });
+    assert.ok(n > 500);
+  });
   test('GAME: the saved copies in data/ are up to date', function () {
     var h = json('trapdoor/hours.json'), v = json('trapdoor/venue.json');
     Object.keys(HOURS).forEach(function (k) { eq(HOURS[k], h[k], k); });
     Object.keys(VENUE.attractions).forEach(function (k) { eq(VENUE.attractions[k].book, v.attractions[k].book, k); eq(VENUE.attractions[k].ready, v.attractions[k].ready, k); });
-    eq(VENUE.opens, v.opens === undefined ? null : v.opens); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
+    eq(VENUE.opens, v.opens); eq(VENUE.attractions.karts.routines, v.attractions.karts.routines); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
   });
 }
 

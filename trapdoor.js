@@ -66,9 +66,11 @@
   function nameOf(x) {
     var b = x.booking, r, it = item(x.kind);
     if (x.kind === 'escape') { r = roomNo(b.room); return { title: r ? r.title : 'Room ' + b.room, where: 'Escape room ' + b.room }; }
-    return { title: it ? it.name : x.kind, where: it ? trap.unitName(it.rule, b.unit) || it.floorName : '' };
+    return { title: it ? it.name : x.kind, where: it ? placeName(it, b.date, b.start, b.unit) || it.floorName : '' };
   }
   // days: { extended, kartDays } to ask about others than today's lists.
+  // Which lane or room it is, or gas or electric; '' where there is only the one.
+  function placeName(it, date, start, unit) { return trap.typeName(trap.typeAt(it.rule, dayOf(date), start)) || trap.unitName(it.rule, unit); }
   function troubleOf(x, days) {
     var b = x.booking, day = days ? trap.dayOf(H, b.date, days.extended, days.kartDays) : dayOf(b.date), it = item(x.kind), r;
     if (!openOn(b.date)) return 'Not open yet: ' + (opens ? 'the building opens on ' + cal.dayLabel(opens, { long: true }) : 'the building opens soon') + '.';
@@ -341,13 +343,13 @@
       var m = esc.toMin(s.start), p = m < 720 ? 'Morning' : m < 1020 ? 'Afternoon' : 'Evening';
       if (p !== part) { part = p; box.appendChild(el('h3', 'part', p)); grid = el('div', 'times'); box.appendChild(grid); }
       s.mine.forEach(function (b) {
-        grid.appendChild(slotEl(s, { minutes: rule.play, mine: b, unit: trap.unitName(rule, b.unit), name: it.name, key: b.id, open: function () { openForm({ kind: it.kind, id: b.id }); } }));
+        grid.appendChild(slotEl(s, { minutes: rule.play, mine: b, unit: placeName(it, date, s.start, b.unit), name: it.name, key: b.id, open: function () { openForm({ kind: it.kind, id: b.id }); } }));
       });
       if (!s.free.length && !s.mine.length && it.rule.pattern) {
         var open = el('div', 'slot slot-late'); open.appendChild(el('b', null, cal.clock12(s.start))); open.appendChild(el('span', 'slot-word', 'Time trials')); grid.appendChild(open);
       }
       if (s.free.length && s.state !== 'past') grid.appendChild(slotEl(s, {
-        minutes: rule.play, mine: null, name: it.name, key: it.kind + ' ' + s.start, free: rule.pattern ? trap.unitName(rule, s.free[0]) + ', free' : rule.units > 1 ? plural(s.free.length, rule.unit) + ' free' : 'Free',
+        minutes: rule.play, mine: null, name: it.name, key: it.kind + ' ' + s.start, free: rule.pattern ? placeName(it, date, s.start, 0) + ', free' : rule.units > 1 ? plural(s.free.length, rule.unit) + ' free' : 'Free',
         open: function () { openForm({ kind: it.kind, date: date, start: s.start }); }
       }));
     });
@@ -623,7 +625,7 @@
     }
     form.booked = b || null;
     var ended = b && esc.minutesUntil(form.date, form.start, clock) <= 0;
-    var where = r ? 'Escape room ' + r.number : [it.floorName, b ? trap.unitName(it.rule, b.unit) : it.rule.pattern && free.length ? trap.unitName(it.rule, free[0]) : ''].filter(Boolean).join(' · ');
+    var where = r ? 'Escape room ' + r.number : [it.floorName, b || it.rule.pattern ? placeName(it, form.date, form.start, b ? b.unit : 0) : ''].filter(Boolean).join(' · ');
     $('form-room').textContent = where + (b ? ' · ' + (ended ? 'Started' : 'Booked by you') : '');
     $('form-title').textContent = form.title;
     $('form-when').textContent = cal.dayLabel(form.date, { long: true }) + ', ' + cal.clock12(form.start) + ' to ' + trap.clock(esc.toMin(form.start) + form.minutes);
@@ -745,7 +747,7 @@
   }
 
   function start(got) {
-    H = trap.readHours(got[0].data); items = trap.withKarts(trap.readVenue(got[1].data)); opens = trap.readOpens(got[1].data); floors = trap.readFloors(got[1].data, items);
+    H = trap.readHours(got[0].data); items = trap.readVenue(got[1].data); opens = trap.readOpens(got[1].data); floors = trap.readFloors(got[1].data, items);
     roomsFile = got[2].data; complexFile = got[3].data; T = esc.timetable(got[4].data);
     T.hours = dayOf; T.isOpen = openOn; roster = got[5].data;
     files = { hours: got[0].data, venue: got[1].data, rooms: roomsFile, complex: complexFile, escape: got[4].data, roster: roster };

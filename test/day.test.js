@@ -1,5 +1,6 @@
 /* Tests for the day's schedule (day-core.js).
-   Run: node test/day.test.js   (plain node, no packages) */
+   Run: node test/day.test.js [path to midtown_theater_gms]
+   With a checkout of the game, its own schedule.js is run through the page's adapter too. */
 'use strict';
 var assert = require('assert');
 var fs = require('fs');
@@ -14,7 +15,7 @@ function test(name, fn) {
 }
 function data(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', name), 'utf8')); }
 
-var H = trap.readHours(data('hours.json')), VENUE = data('venue.json'), ITEMS = trap.withKarts(trap.readVenue(VENUE));
+var H = trap.readHours(data('hours.json')), VENUE = data('venue.json'), ITEMS = trap.readVenue(VENUE);
 function world(date, o) {
   var T = esc.timetable(data('schedule.json')), kartDays = (o && o.kartDays) || [], ext = (o && o.extended) || [];
   T.hours = function (d) { return trap.dayOf(H, d, ext, kartDays); };
@@ -95,8 +96,10 @@ test('the game\'s own list is used when there is one: its rules opened up, its e
   eq(row('Room 1, The Leading Lady').entries.map(function (e) { return e.what; }), ['Game', 'Reset']);
   eq(list.filter(function (e) { return e.kind === 'night'; }).map(function (e) { return [e.start, e.end]; }), [[hm('23:00'), 1560]]);
   assert.strictEqual(list[list.length - 1].start, 1560);
-  assert.ok(row('Laser tag') && row('Laser tag').entries[0].soon);   // not open in the game: still ours
+  assert.ok(!row('Laser tag'));   // open in the game, so only the game's list says
   assert.ok(!list.some(function (e) { return e.what === 'The first staff arrive'; }));
+  var karts = day.scheduleFor(world(WEEKEND, { game: game })).filter(function (e) { return e.floor === 'yard'; });
+  assert.ok(karts.length > 50 && karts.every(function (e) { return e.soon; }));   // not open in the game yet: still ours
 });
 test('now', function () {
   assert.ok(day.isNow({ start: 600, end: 660 }, 600)); assert.ok(!day.isNow({ start: 600, end: 660 }, 660)); assert.ok(!day.isNow({ start: 600, end: null }, 600));
@@ -109,5 +112,39 @@ test('what is not open yet in the game, and what is a guess, is marked', functio
   });
 });
 
-console.log('\n' + passed + ' passed, ' + failed + ' failed');
-process.exit(failed ? 1 : 0);
+/* ---------- the game's own schedule.js ---------- */
+var GAME = process.argv[2];
+async function withGame() {
+  function file(n) { return path.resolve(GAME, 'assets', n); }
+  function json(n) { return JSON.parse(fs.readFileSync(file(n), 'utf8')); }
+  var S = await import(require('url').pathToFileURL(file('trapdoor/schedule.js')).href);
+  var files = { venue: json('trapdoor/venue.json'), hours: json('trapdoor/hours.json'), roster: json('trapdoor/staff/roster.json'), escape: json('escape-rooms/schedule.json'), rooms: json('escape-rooms/rooms.json'), complex: json('escape-rooms/complex.json') };
+  function both(date, venue, kartDays) {
+    var f = Object.assign({}, files, { venue: venue }), its = trap.readVenue(venue), w = world(date, { items: its, floors: trap.readFloors(venue, its), kartDays: kartDays });
+    return { ours: day.scheduleFor(w), theirs: day.scheduleFor(Object.assign(w, { game: S.daySchedule(date, f, { extended: [], kartDays: kartDays, preview: true }) })), floors: w.floors };
+  }
+  function pick(list, kinds) { return list.filter(function (e) { return kinds.indexOf(e.kind) >= 0; }).map(function (e) { return [e.start, e.end, e.floor, e.series ? e.series.key : e.what, e.power || ''].join(' '); }).sort(); }
+  var ready = JSON.parse(JSON.stringify(files.venue)); ready.attractions.karts.ready = true;
+  test('GAME: its list and ours have the same games, resets, sessions, races and garage times', function () {
+    [[WEEKDAY, []], [WEEKEND, []], ['2026-12-23', []], [WEEKDAY, [WEEKDAY]]].forEach(function (x) {
+      [files.venue, ready].forEach(function (v) {
+        var b = both(x[0], v, x[1]);
+        ['game', 'reset', 'session', 'race', 'garage'].forEach(function (k) { eq(pick(b.theirs, [k]), pick(b.ours, [k]), x[0] + ' ' + k); });
+      });
+    });
+  });
+  test('GAME: every entry of its list lands in order, on a floor the page shows, with nothing left unopened', function () {
+    var b = both(WEEKEND, ready, []), known = b.floors.map(function (f) { return f.id; }).concat('all');
+    assert.ok(b.theirs.length > 200);
+    b.theirs.forEach(function (e, i) {
+      assert.ok(known.indexOf(e.floor) >= 0 && (e.end === null || e.end >= e.start) && Number.isInteger(Math.round(e.start)), e.what);
+      if (i) assert.ok(b.theirs[i - 1].start <= e.start);
+    });
+    assert.strictEqual(day.rowsOf(b.theirs).filter(function (r) { return r.name === 'Go-karts'; }).length, 1);
+  });
+}
+
+(GAME ? withGame() : Promise.resolve()).then(function () {
+  console.log('\n' + passed + ' passed, ' + failed + ' failed' + (GAME ? '' : ' (not compared with the game: give the path to its checkout to do that)'));
+  process.exit(failed ? 1 : 0);
+}).catch(function (e) { console.log('FAIL the game could not be read\n' + e.stack); process.exit(1); });

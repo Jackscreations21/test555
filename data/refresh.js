@@ -21,12 +21,11 @@ write('hours.json', { weekday: h.weekday, weekend: h.weekend, weekendDays: h.wee
 var s = read('trapdoor/staff/roster.json');
 write('roster.json', { shifts: s.shifts, roles: s.roles });
 
-var v = read('trapdoor/venue.json'), attractions = {}, party = {};
+var v = read('trapdoor/venue.json'), attractions = {};
 Object.keys(v.attractions).forEach(function (k) {
   var a = v.attractions[k];
-  attractions[k] = { ready: a.ready, name: a.name, sign: a.sign, floor: a.floor, glowFrom: a.glowFrom, book: a.book };
+  attractions[k] = { ready: a.ready, name: a.name, sign: a.sign, floor: a.floor, glowFrom: a.glowFrom, routines: a.routines, book: a.book };
 });
-Object.keys(v.rooms.f1).forEach(function (k) { if (/^party-/.test(k)) party[k] = v.rooms.f1[k]; });
 function levels(list) { return list.map(function (f) { return { id: f.id, level: f.level, name: f.name }; }); }
 // "opens": when the building opens (null: no date yet), null too for a game that does not say.
-write('venue.json', { opens: v.opens === undefined ? null : v.opens, floors: levels(v.floors), outdoor: levels(v.outdoor || []), rooms: { f1: party }, attractions: attractions });
+write('venue.json', { opens: v.opens === undefined ? null : v.opens, floors: levels(v.floors), outdoor: levels(v.outdoor || []), attractions: attractions });
