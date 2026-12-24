@@ -9,7 +9,8 @@
    - which sets are in right now: localStorage "midtown.escape.state", written by the game.
    - written here, read by the game: localStorage "midtown.escape.bookings" (the escape rooms),
      "midtown.trapdoor.bookings" (everything else), "midtown.trapdoor.extended" (the extended days) and
-     "midtown.trapdoor.kartDays" (the go-karts' extra days).
+     "midtown.trapdoor.kartDays" (the go-karts' extra days) and "midtown.trapdoor.kartLayouts" (the
+     track he chose for a day).
    Nothing is sent anywhere. */
 (function () {
   'use strict';
@@ -42,8 +43,8 @@
   function hasRooms(d) { return !!d && Array.isArray(d.rooms) && d.rooms.length > 0; }
 
   var H, items, floors, opens, T, roomsFile, complexFile, roster;      // the hours, the attractions, the levels, the opening date, the escape rooms' timetable and files, the staff
-  var rooms = [], escapes = [], others = [], extended = [], kartDays = [], all = [], clock;   // as last drawn
-  var view, signature = '', tab = 'escape', whole = false, editing = false, editWhat = 'hours', undos = [];
+  var rooms = [], escapes = [], others = [], extended = [], kartDays = [], choices = {}, all = [], clock;   // as last drawn
+  var view, signature = '', tab = 'escape', whole = false, editing = false, editWhat = 'hours', editLayout = 'C', undos = [], layoutNames;
 
   function refresh() {
     clock = now();
@@ -51,13 +52,15 @@
     others = trap.readBookings(read(BOOK_KEY));
     extended = trap.readExtended(read(H.key), H.max);
     kartDays = trap.readExtended(read(trap.KART_KEY), trap.KART_MAX);
+    choices = trap.readLayouts(read(trap.LAYOUT_KEY));
     rooms = esc.roomList(roomsFile, complexFile, readState());
     all = trap.everything(items, T.gameMin, escapes, others);
   }
-  function mark() { return JSON.stringify([clock, escapes, others, extended, kartDays, rooms]); }
+  function mark() { return JSON.stringify([clock, escapes, others, extended, kartDays, choices, rooms]); }
   function roomNo(n) { return rooms.filter(function (r) { return r.number === n; })[0] || null; }
   function item(kind) { return items.filter(function (i) { return i.kind === kind; })[0] || null; }
   function dayOf(date) { return trap.dayOf(H, date, extended, kartDays); }
+  function layoutOf(date) { return trap.layoutOf(H, date, kartDays, choices); }
   function openOn(date) { return trap.isOpen(opens, date); }
   function slots(it, date) { return trap.slotsFor(it, dayOf(date), date, clock, others, T); }
   function windowOf(it) { return it.rule ? trap.windowFor(it.rule, T) : T; }
@@ -100,19 +103,28 @@
   }
   function mineOn(date) { return all.filter(function (x) { return x.date === date; }); }
   function dayItems(date) {
-    var day = dayOf(date), past = date < clock.date, out = [{ kind: 'day', day: day, past: past, planned: !past && !openOn(date) }], mine = mineOn(date);
+    var day = dayOf(date), past = date < clock.date, out = [{ kind: 'day', day: day, track: layoutOf(date), past: past, planned: !past && !openOn(date) }], mine = mineOn(date);
     if (date === opens && date >= clock.date) out.push({ kind: 'opens', big: 'Opening day', word: '' });
     if (editing) return out;
     if (mine.length) out.push({ kind: 'mine', big: mine.length === 1 ? cal.clock12(mine[0].start) : plural(mine.length, 'booking'), word: 'Yours', past: past });
     if (bookable(date)) out.push({ kind: 'free', big: 'Book now', word: '' });
     return out;
   }
+  function trackWords(t) { return t ? ', ' + layoutNames[t.layout].name + (t.chosen ? ', your choice' : '') : ''; }
+  function layoutBadge(id, chosen) { return el('b', 'lay' + (layoutNames[id].big ? ' lay-big' : '') + (chosen ? ' is-chosen' : ''), id); }
+  // The kart and the letter of the track that day.
+  function trackMark(t) {
+    var m = el('span', 'track-mark');
+    m.appendChild(el('i', 'kart-mark'));
+    m.appendChild(layoutBadge(t.layout, t.chosen));
+    return m;
+  }
   function dayWords(date) {
     var day = dayOf(date), mine = mineOn(date);
     return cal.dayLabel(date, { long: true }) + (date === clock.date ? ', today' : '') + ', ' +
       (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'extended by you' : day.kind) +
-      (openOn(date) ? ', open ' : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' : '') + (date === opens ? ', opening day' : '') +
-      (editing ? (!switches(date) ? ', cannot be switched' : editWhat === 'karts' ? (day.karts ? ', press Enter to close the karts' : ', press Enter to open the karts') :
+      (openOn(date) ? ', open ' : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' + trackWords(layoutOf(date)) : '') + (date === opens ? ', opening day' : '') +
+      (editing ? (!switches(date) ? ', cannot be switched' : editWhat === 'track' ? ', press Enter for ' + (editLayout ? 'layout ' + editLayout : 'the scheduled track') : editWhat === 'karts' ? (day.karts ? ', press Enter to close the karts' : ', press Enter to open the karts') :
         day.kind === 'weekday' ? ', press Enter for extended hours' : ', press Enter for normal hours') :
         (mine.length ? ', you have ' + plural(mine.length, 'booking') : '') + (bookable(date) ? ', open for booking' : ''));
   }
@@ -122,7 +134,7 @@
       c = el('span', 'chip chip-day day-' + x.day.kind + (x.past ? ' is-past' : '') + (x.planned ? ' is-planned' : ''));
       c.appendChild(el('b', null, trap.hoursWords(x.day)));
       c.appendChild(el('span', 'chip-word', kindWord(x.day)));
-      if (x.day.karts) c.appendChild(el('i', 'kart-mark'));
+      if (x.track) c.appendChild(trackMark(x.track));
       return c;
     }
     c = el('span', 'chip chip-' + x.kind + (x.past ? ' is-past' : ''));
@@ -135,7 +147,7 @@
     if (x.kind !== 'day') return el('span', 'dot dot-' + x.kind + (x.past ? ' is-past' : ''));
     var h = el('span', 'hrs day-' + x.day.kind + (x.past ? ' is-past' : '') + (x.planned ? ' is-planned' : ''));
     [x.day.open, x.day.close].forEach(function (m) { h.appendChild(el('span', null, trap.clock(m).replace(':00', ''))); });
-    if (x.day.karts) h.appendChild(el('i', 'kart-mark'));
+    if (x.track) h.appendChild(trackMark(x.track));
     return h;
   }
   function dayClass(date) {
@@ -143,7 +155,8 @@
     return switches(date) ? 'can-extend' : 'is-fixed';
   }
   // Can a click change this day? (Weekends and holiday weeks have the long hours and the karts already.)
-  function switches(date) { return date >= clock.date && !trap.kartsAlways(H, date); }
+  // The track is his to choose on any day the karts run.
+  function switches(date) { return date >= clock.date && (editWhat === 'track' ? dayOf(date).karts : !trap.kartsAlways(H, date)); }
 
   /* ---------- changing the hours ---------- */
   function say(text) { $('edit-said').textContent = text; }
@@ -153,16 +166,17 @@
     $('edit-bar').hidden = !on;
     $('day').hidden = on;
     document.body.classList.toggle('editing', on);
-    $('cal-help').textContent = on ? 'Click a weekday to switch it. With the keyboard: arrow keys move between days, Enter switches one.' :
+    $('cal-help').textContent = on ? 'Click a day to switch it. With the keyboard: arrow keys move between days, Enter switches one.' :
       'Click a day to see what is on and book it. With the keyboard: arrow keys move between days, Enter opens one, Page Up and Page Down change month.';
     say('');
     view.setOpen(on ? null : lastOpen || clock.date);
     draw();
   }
-  // The two lists a click can change: where each is kept, and its words.
+  // What a click can change: where it is kept, and its words. The first two are lists of days.
   var LISTS = {
     hours: { key: function () { return H.key; }, now: function () { return extended; }, word: 'extended day', none: 'No extended days coming up yet.', clear: 'Clear all my extended days' },
-    karts: { key: function () { return trap.KART_KEY; }, now: function () { return kartDays; }, word: 'kart day', none: 'No extra kart days coming up yet.', clear: 'Clear all my kart days' }
+    karts: { key: function () { return trap.KART_KEY; }, now: function () { return kartDays; }, word: 'kart day', none: 'No extra kart days coming up yet.', clear: 'Clear all my kart days' },
+    track: { key: function () { return trap.LAYOUT_KEY; }, now: function () { return choices; }, word: 'track choice', none: 'No track choices coming up: every day is as scheduled.', clear: 'Clear all my track choices' }
   };
   // Bookings from today on that had a place before the change and have none after it.
   function unseated(before, after) {
@@ -172,14 +186,43 @@
   function changeDays(what, change, words, undoing) {
     refresh();
     var L = LISTS[what], before = L.now(), after = change(before), was = { extended: extended, kartDays: kartDays };
-    var lost = unseated(was, what === 'karts' ? { extended: extended, kartDays: after } : { extended: after, kartDays: kartDays });
+    var lost = what === 'track' ? [] : unseated(was, what === 'karts' ? { extended: extended, kartDays: after } : { extended: after, kartDays: kartDays });
     if (!write(L.key(), after)) { say('This browser would not save the change. Private windows and blocked storage do that.'); return; }
-    if (!undoing) undos.push({ what: what, change: trap.difference(before, after) });
+    if (!undoing) undos.push({ what: what, change: what === 'track' ? trap.layoutDifference(before, after) : trap.difference(before, after) });
     draw();
     say(words + (lost.length ? ' Careful: ' + plural(lost.length, 'booking') + ' of yours no longer ' + (lost.length === 1 ? 'fits' : 'fit') + ' (' +
       lost.map(function (x) { return nameOf(x).title + ', ' + cal.dayLabel(x.date) + ' ' + cal.clock12(x.start); }).join('; ') + '). Undo, or book again.' : ''));
   }
+  // The track for a day: a layout, or null for as scheduled. tell(words) says what happened.
+  function setTrack(date, layout) {
+    refresh();
+    var got = trap.chooseLayout(H, choices, date, layout, kartDays, clock.date);
+    if (got.problem) { say(got.problem); return got.problem; }
+    var words = cal.dayLabel(date, { long: true }) + ': ' + layoutNames[trap.layoutOf(H, date, kartDays, got.choices).layout].name + (layout ? ', your choice.' : ', as scheduled.');
+    changeDays('track', function () { return got.choices; }, words);
+    return words;
+  }
+  function trackButtons(label, picked, words, choose) {
+    var g = el('div', 'view-bar track-bar');
+    g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
+    [null].concat(trap.LAYOUTS).forEach(function (id) {
+      var b = el('button', 'seg', id || words);
+      b.type = 'button'; b.dataset.track = id || 'none';
+      if (id) b.setAttribute('aria-label', layoutNames[id].name);
+      b.setAttribute('aria-pressed', String(picked === id));
+      b.addEventListener('click', function () { choose(id); });
+      g.appendChild(b);
+    });
+    return g;
+  }
+  function refill(box, make) {   // draws a row of track buttons again and keeps the focus on the same one
+    var held = box.contains(document.activeElement) ? document.activeElement.dataset.track : null;
+    box.textContent = '';
+    make();
+    if (held) { var b = box.querySelector('[data-track="' + held + '"]'); if (b) b.focus({ preventScroll: true }); }
+  }
   function switchDay(date) {
+    if (editWhat === 'track') { setTrack(date, editLayout); return; }
     refresh();
     var karts = editWhat === 'karts', label = cal.dayLabel(date, { long: true });
     var got = karts ? trap.toggleKartDay(H, date, kartDays, clock.date) : trap.toggleDay(H, date, extended, clock.date);
@@ -189,10 +232,17 @@
     changeDays(editWhat, function () { return got.list; }, words);
   }
   function renderEdit() {
-    var L = LISTS[editWhat], list = L.now(), karts = editWhat === 'karts';
-    $('edit-hours').setAttribute('aria-pressed', String(!karts));
+    var L = LISTS[editWhat], track = editWhat === 'track', list = track ? Object.keys(L.now()) : L.now(), karts = editWhat === 'karts';
+    $('edit-hours').setAttribute('aria-pressed', String(editWhat === 'hours'));
+    $('edit-track').setAttribute('aria-pressed', String(track));
+    $('edit-layouts').hidden = !track;
+    refill($('edit-layouts'), function () {
+      $('edit-layouts').appendChild(el('span', 'field-label', 'Track: '));
+      $('edit-layouts').appendChild(trackButtons('The track to give a day', editLayout, 'As scheduled', function (id) { editLayout = id; say(''); draw(); }));
+    });
     $('edit-karts').setAttribute('aria-pressed', String(karts));
-    $('edit-help').textContent = karts ? 'Click a weekday to open the go-karts that day. Click it again to close them. They run every weekend and holiday week already. This does not change the hours.' :
+    $('edit-help').textContent = track ? 'Pick a track, then click any day the karts run. As scheduled: the big track every Saturday and every other Sunday, the small one on the other days, A and B by turns.' :
+      karts ? 'Click a weekday to open the go-karts that day. Click it again to close them. They run every weekend and holiday week already. This does not change the hours.' :
       'Click a weekday to keep it open for the long hours, ' + trap.hoursWords(H.weekend) + '. Click it again to put it back to ' +
       trap.hoursWords(H.weekday) + '. Weekends and holiday weeks have the long hours already. This does not open the go-karts.';
     $('edit-undo').disabled = !undos.length;
@@ -203,7 +253,7 @@
     if (!next.length) { box.appendChild(el('p', 'hint small', L.none)); return; }
     var ul = el('ul', 'edit-days');
     next.forEach(function (d) {
-      var li = el('li'), b = el('button', null, cal.dayLabel(d, { year: d.slice(0, 4) !== clock.date.slice(0, 4) }));
+      var li = el('li'), b = el('button', null, cal.dayLabel(d, { year: d.slice(0, 4) !== clock.date.slice(0, 4) }) + (track ? ': ' + choices[d] : ''));
       b.type = 'button';
       b.setAttribute('aria-label', 'Show ' + cal.dayLabel(d, { long: true }) + ' on the calendar');
       b.addEventListener('click', function () { view.focusDate(d); });
@@ -214,17 +264,18 @@
   function setWhat(what) { editWhat = what; say(''); draw(); }
   $('edit-hours').addEventListener('click', function () { setWhat('hours'); });
   $('edit-karts').addEventListener('click', function () { setWhat('karts'); });
+  $('edit-track').addEventListener('click', function () { setWhat('track'); });
   $('edit-btn').addEventListener('click', function () { setEditing(!editing); });
   $('edit-undo').addEventListener('click', function () {
     var u = undos.pop();
     if (!u) return;
     editWhat = u.what;
-    changeDays(u.what, function (list) { return trap.undoChange(list, u.change); }, 'Undone.', true);
+    changeDays(u.what, function (now) { return u.what === 'track' ? trap.undoLayouts(now, u.change) : trap.undoChange(now, u.change); }, 'Undone.', true);
     if ($('edit-undo').disabled) $('edit-btn').focus();
   });
   $('edit-clear').addEventListener('click', function () {
-    var L = LISTS[editWhat], n = L.now().length;
-    changeDays(editWhat, function () { return []; }, plural(n, L.word) + ' cleared. Undo brings ' + (n === 1 ? 'it' : 'them') + ' back.');
+    var L = LISTS[editWhat], track = editWhat === 'track', n = track ? Object.keys(choices).length : L.now().length;
+    changeDays(editWhat, function () { return track ? {} : []; }, plural(n, L.word) + ' cleared. Undo brings ' + (n === 1 ? 'it' : 'them') + ' back.');
     $('edit-undo').focus();
   });
 
@@ -399,6 +450,8 @@
 
     var head = $('panel-head');
     head.textContent = it.sign ? sentence(it.sign) : it.name;
+    $('track').hidden = it.kind !== 'karts' || !day.karts;
+    if (!$('track').hidden) renderTrack(date);
     head.appendChild(el('small', null, (it.sign ? it.name + ' · ' : '') + it.floorName));
     box.textContent = '';
     $('panel-sub').textContent = '';
@@ -420,6 +473,22 @@
     if (ahead < 0) box.insertBefore(el('p', 'big-note', 'This day is over.'), box.firstChild);
     else if (open && !later && !freeOn(it, date)) box.insertBefore(el('p', 'big-note', 'Nothing left to book this day.'), box.firstChild);
     if (held) focusSlot(held);
+  }
+  // The karts tab's track row: what it is that day, and his choice of it.
+  function renderTrack(date) {
+    var t = layoutOf(date), box = $('track');
+    refill(box, function () {
+      var p = el('p', 'track-now');
+      p.appendChild(layoutBadge(t.layout, t.chosen));
+      p.appendChild(document.createTextNode(layoutNames[t.layout].name));
+      if (t.chosen) p.appendChild(el('span', 'mini-tag is-yours', 'Your choice'));
+      box.appendChild(p);
+      if (date < clock.date) return;
+      box.appendChild(el('span', 'field-label', 'Track: '));
+      box.appendChild(trackButtons('Track on this day', t.chosen ? t.layout : null, 'As scheduled (' + t.scheduled + ')', function (id) {
+        $('say').textContent = setTrack(date, id);
+      }));
+    });
   }
   function closedWords(date) {
     var next = trap.nextKartDay(H, date, kartDays, opens);
@@ -444,7 +513,7 @@
   }
   function daySchedule(date, day) {
     return dayCore.scheduleFor({
-      date: date, day: day, items: items, floors: floors, rooms: rooms, timetable: T, roster: roster, game: gameList(date),
+      date: date, day: day, items: items, floors: floors, rooms: rooms, timetable: T, roster: roster, track: day.karts ? layoutNames[layoutOf(date).layout].name : '', game: gameList(date),
       bookings: mineOn(date).filter(function (x) { return !troubleOf(x); }).map(function (x) {
         var n = nameOf(x), it = item(x.kind);
         return { start: esc.toMin(x.start), minutes: x.minutes, floor: it.floor, title: n.title, room: x.booking.room, words: [n.where, plural(x.booking.players, 'player'), x.booking.team].filter(Boolean).join(', ') };
@@ -633,6 +702,7 @@
     dl.textContent = '';
     var rows = [['Minimum', plural(form.min, 'player')], ['Limit', plural(form.max, 'player')]];
     if (r) rows.unshift(['Difficulty', hard(r.difficulty, true)]);
+    if (form.kind === 'karts' && dayOf(form.date).karts) rows.push(['Track', layoutNames[layoutOf(form.date).layout].name]);
     if (b) rows.push(['Your group', plural(b.players, 'player') + (b.team ? ', ' + b.team : '')]);
     rows.forEach(function (f) {
       var d = el('div');
@@ -749,7 +819,7 @@
   function start(got) {
     H = trap.readHours(got[0].data); items = trap.readVenue(got[1].data); opens = trap.readOpens(got[1].data); floors = trap.readFloors(got[1].data, items);
     roomsFile = got[2].data; complexFile = got[3].data; T = esc.timetable(got[4].data);
-    T.hours = dayOf; T.isOpen = openOn; roster = got[5].data;
+    T.hours = dayOf; T.isOpen = openOn; roster = got[5].data; layoutNames = trap.readLayoutNames(got[6].data);
     files = { hours: got[0].data, venue: got[1].data, rooms: roomsFile, complex: complexFile, escape: got[4].data, roster: roster };
     // A game that says when it opens has its own list of the day too: use it, or go on with ours.
     if (!got[1].saved && opens !== undefined) import(GAME_DAY).then(function (m) { if (typeof m.daySchedule === 'function') { gameDay = m.daySchedule; draw(); } }).catch(function () { /* ours */ });
@@ -776,7 +846,8 @@
     load('trapdoor/hours.json', trap.readHours), load('trapdoor/venue.json', function (d) { var v = trap.readVenue(d); return !!v && v.length > 0; }),
     load('escape-rooms/rooms.json', hasRooms), load('escape-rooms/complex.json', hasRooms),
     load('escape-rooms/schedule.json', function (d) { return !!d && typeof d === 'object'; }),
-    load('trapdoor/staff/roster.json', function (d) { return !!d && !!d.shifts && Array.isArray(d.roles); })
+    load('trapdoor/staff/roster.json', function (d) { return !!d && !!d.shifts && Array.isArray(d.roles); }),
+    load('trapdoor/karts/site.json', function (d) { return !!d && typeof d === 'object'; })
   ]).then(start).catch(function (e) {
     $('status').textContent = 'The calendar could not be opened. Reload to try again. (' + (e && e.message ? e.message : e) + ')';
   });

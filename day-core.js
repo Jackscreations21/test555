@@ -23,12 +23,13 @@
   var esc = node ? require('./escape-core.js') : root.EscapeCore;
   var trap = node ? require('./trapdoor-core.js') : root.TrapdoorCore;
 
-  var STAFF_BEFORE = 30;             // the owner: "workers arrive 30 minutes before the time it opens"
+  var STAFF_BEFORE = 30;             // the owner: "workers arrive 30 minutes before the time it opens", unless the staff list says
   var EARLY_DOORS = 20;              // the game's guide: the doors open early for the first escape teams
   var LAST_IN = 20, LOCK_AFTER = 12; // guesses: last entry before closing, the doors locked after it
   var GLOW_FROM = '18:00';           // the game's bowling, unless venue.json says
   /* w: { date, day (from trap.dayOf, with karts), items, floors, rooms, timetable, roster (or null),
           bookings: [{ start, minutes, floor, title, words, room }] (his, that still have their place),
+          track: the karts' layout that day in words ('' for none),
           game: the game's own list for this day, or null } → entries in order */
   function scheduleFor(w) {
     var ours = estimate(w), list = ours;
@@ -40,7 +41,7 @@
 
   /* The game's entry → ours (one, or one for each start of a rule).
      { start: 'HH:MM', end?, nextDay?, endNextDay?, floor, what, kind, room?, every?, last?, count? } */
-  var KIND = { escape: 'game', bowling: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors' };
+  var KIND = { escape: 'game', bowling: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors', change: 'garage' };
   function fromGame(e, w) {
     function min(t, next) { return t ? esc.toMin(t) + (next ? 1440 : 0) : null; }
     var start = min(e.start, e.nextDay), end = min(e.end, e.nextDay || e.endNextDay), kind = KIND[e.kind] || e.kind, colon = e.what.indexOf(':');
@@ -52,7 +53,7 @@
       one.series = { key: 'room ' + e.room, name: colon > 0 ? e.what.slice(0, colon) : 'Room ' + e.room };
     }
     if (!e.every || !it) return [one];
-    if (e.kind === 'karts') return races(it, w.day);
+    if (e.kind === 'karts') return races(it, w.day, w.track);
     var last = min(e.last), play = end - last;
     for (var m = start; m <= last; m += e.every) out.push({ start: m, end: m + play, floor: e.floor, what: it.name, kind: 'session', series: { key: e.kind, name: it.name, about: colon > 0 ? e.what.slice(colon + 1).trim() : '' } });
     return out;
@@ -65,13 +66,13 @@
     var q = w.day, out = [], long = q.kind !== 'weekday';
     function add(start, end, floor, what, kind, o) { var e = { start: start, end: end, floor: floor, what: what, kind: kind }, k; for (k in o) e[k] = o[k]; out.push(e); }
     function item(kind) { return w.items.filter(function (i) { return i.kind === kind; })[0]; }
-    var roles = w.roster ? w.roster.roles.filter(function (r) { return !r['for'] || item(r['for']); }) : [];
+    var roles = w.roster ? w.roster.roles.filter(function (r) { return !r['for'] || (item(r['for']) && !(r['for'] === 'karts' && !q.karts)); }) : [];
     function places(r) { return long ? r.weekend : r.weekday; }
     function heads(list) { return list.reduce(function (n, r) { return n + places(r); }, 0); }
     var shifts = roles.filter(function (r) { return !r.once && !r.night; }), nights = roles.filter(function (r) { return r.night; });
 
     /* the building */
-    add(q.open - STAFF_BEFORE, null, 'all', 'The first staff arrive', 'staff', { more: shifts.length ? heads(shifts) + ' people, by the back lane' : '' });
+    add(q.open - (w.roster && w.roster.shifts.beforeOpen || STAFF_BEFORE), null, 'all', 'The first staff arrive', 'staff', { more: shifts.length ? heads(shifts) + ' people, by the back lane' : '' });
     if (item('escape')) add(q.open - EARLY_DOORS, null, 'f1', 'The street doors open for the first escape teams', 'doors');
     add(q.open, null, 'all', 'The Trapdoor opens', 'doors');
     add(q.open, q.close, 'f1', 'The café and the prop shop are open', 'open');
@@ -114,7 +115,7 @@
     if (b && q.close > glow && q.open < glow) add(glow, q.close, b.floor, 'Glow bowling: the lights go down', 'glow', { soon: !b.ready });
 
     /* the go-karts */
-    var k = item('karts'), R = k && q.karts ? races(k, q) : [];
+    var k = item('karts'), R = k && q.karts ? races(k, q, w.track) : [];
     out = out.concat(R);
     if (R.length && k.routines) {   // minutes from opening, then from the start of the last session
       var z = R[R.length - 1].start, r = k.routines, soon = { soon: !k.ready };
@@ -127,11 +128,11 @@
     return out;
   }
   // The karts' sessions on a day: gas, electric, or open track.
-  function races(k, q) {
+  function races(k, q, track) {
     return trap.startsFor(k.rule, q).map(function (s) {
       var t = trap.typeAt(k.rule, q, s), m = esc.toMin(s), power = t === 'gas' || t === 'electric' ? t : '';
       return { start: m, end: m + k.rule.play, floor: k.floor, what: power ? trap.typeName(t) + ' karts' : t === 'open' ? 'Open track, time trials' : 'Race', kind: 'race',
-        power: power, series: { key: 'karts', name: k.name }, soon: !k.ready };
+        power: power, series: { key: 'karts', name: k.name, about: track || '' }, soon: !k.ready };
     });
   }
 

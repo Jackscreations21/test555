@@ -48,7 +48,9 @@
           <div class="view-bar" role="group" aria-label="What a click on a day changes">
             <button type="button" class="seg" id="edit-hours" aria-pressed="true">Extended hours</button>
             <button type="button" class="seg" id="edit-karts" aria-pressed="false">Karts open</button>
+            <button type="button" class="seg" id="edit-track" aria-pressed="false">Track</button>
           </div>
+          <div id="edit-layouts" hidden></div>
           <p id="edit-help"></p>
           <p id="edit-said" class="edit-said" role="status"></p>
           <div class="quick">
@@ -56,7 +58,7 @@
             <button type="button" class="btn small plain danger" id="edit-clear"></button>
           </div>
           <div id="edit-list"></div>
-          <p class="hint small">Your extended days and kart days are kept on this device, ready for the game.</p>
+          <p class="hint small">Your extended days, kart days and track choices are kept on this device, ready for the game.</p>
         </div>
         <p class="cal-key" aria-hidden="true">
           <span class="chip day-weekday"><b>Weekday</b></span>
@@ -64,6 +66,9 @@
           <span class="chip day-holiday"><b>Holiday week</b></span>
           <span class="chip day-extended"><b>Extended by you</b></span>
           <span class="key-pair"><i class="kart-mark"></i>Karts run</span>
+          <span class="key-pair"><b class="lay">A</b><b class="lay">B</b>Small track</span>
+          <span class="key-pair"><b class="lay lay-big">C</b>Big track</span>
+          <span class="key-pair"><b class="lay is-chosen">B</b>Your choice</span>
           <span class="key-pair" id="key-planned" hidden><i class="dot dot-planned"></i>Planned, not open yet</span>
           <span class="key-pair"><i class="dot dot-free"></i>Open for booking</span>
           <span class="key-pair"><i class="dot dot-mine"></i>You have a booking</span>
@@ -100,6 +105,7 @@
       <div id="panel" role="tabpanel" tabindex="-1">
         <p id="panel-head" class="panel-head"></p>
         <p id="panel-sub" class="cal-detail-sub"></p>
+        <div id="track" class="track" hidden></div>
         <p id="day-note" class="notice" hidden></p>
         <div id="panel-body"></div>
       </div>

@@ -235,6 +235,51 @@ test('kart sessions: gas and electric turn about, open track is not booked', fun
   assert.strictEqual(item('karts', trap.readVenue(VENUE)).ready, VENUE.attractions.karts.ready);
 });
 
+/* ---------- the go-karts' track ---------- */
+function track(d, k, c) { var t = trap.layoutOf(H, d, k || [], c || {}); return t && t.layout; }
+test('every Saturday is the big track; Sundays take turns from 27 December 2026, over the year end', function () {
+  for (var d = '2026-12-26', i = 0; i < 110; i++, d = dates.addDays(d, 7)) {
+    assert.strictEqual(track(d), 'C', d);
+    var s = track(dates.addDays(d, 1)); assert.strictEqual(s === 'C', i % 2 === 0, dates.addDays(d, 1));
+  }
+  assert.strictEqual(track('2026-12-20') === 'C', false); assert.strictEqual(track('2026-12-13'), 'C');
+});
+test('small days are A and B by turns, A first, whatever kind of day they are; no track when the karts are shut', function () {
+  eq(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-03', '2027-01-17', '2027-01-31'].map(function (d) { return track(d); }), ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B']);
+  eq(['2027-01-06', '2027-01-17'].map(function (d) { return track(d, ['2027-01-06']); }), ['A', 'B']);   // a day he marks takes a turn
+  assert.strictEqual(track('2027-01-06'), null);
+  eq(['2026-12-25', '2026-12-24'].map(function (d) { return track(d); }), ['B', 'A']);
+});
+test('asked in any order, the answer is the same', function () {
+  var days = ['2027-07-01', '2026-12-28', '2027-02-17', '2026-12-22', '2027-05-31'], a = days.map(function (d) { return track(d); });
+  eq(days.slice().reverse().map(function (d) { return track(d); }).reverse(), a); track('2027-01-06', ['2027-01-06']); eq(days.map(function (d) { return track(d); }), a);
+});
+test('his choice wins on its day and moves nobody else\'s turn; "as scheduled" takes it away', function () {
+  var got = trap.chooseLayout(H, {}, '2026-12-28', 'C', [], '2026-12-23').choices;
+  eq(got, { '2026-12-28': 'C' });
+  eq(trap.layoutOf(H, '2026-12-28', [], got), { layout: 'C', scheduled: 'A', chosen: true }); assert.strictEqual(track('2026-12-29', [], got), 'B');
+  eq(trap.chooseLayout(H, got, '2026-12-28', null, [], '2026-12-23').choices, {});
+  eq(Object.keys(trap.chooseLayout(H, got, '2026-12-26', 'A', [], '2026-12-23').choices), ['2026-12-26', '2026-12-28']);
+});
+test('no choice for a day gone by, a day without karts, or past 400 of them', function () {
+  assert.ok(/over/.test(trap.chooseLayout(H, {}, '2026-12-22', 'A', [], '2026-12-23').problem));
+  assert.ok(/do not run/.test(trap.chooseLayout(H, {}, KDAY, 'A', [], '2026-12-23').problem));
+  var full = {}; for (var d = '2028-01-01', i = 0; i < 400; i++, d = dates.addDays(d, 1)) full[d] = 'A';
+  assert.ok(/400/.test(trap.chooseLayout(H, full, '2027-01-09', 'A', [], '2026-12-23').problem));
+  assert.ok(trap.chooseLayout(H, full, '2028-01-01', 'B', [], '2026-12-23').choices);
+});
+test('the saved choices: only real days and layouts; damaged is empty; undo restores each day', function () {
+  eq(trap.readLayouts('{"2027-01-09":"B","2027-02-30":"A","2027-01-10":"D","x":"A","2027-01-02":"C"}'), { '2027-01-02': 'C', '2027-01-09': 'B' });
+  [null, '', '[]', '"A"', '{oops', '7'].forEach(function (t) { eq(trap.readLayouts(t), {}); });
+  var a = { '2027-01-02': 'A', '2027-01-09': 'B' }, was = trap.layoutDifference(a, {});
+  eq(trap.undoLayouts({ '2027-01-16': 'A' }, was), { '2027-01-02': 'A', '2027-01-09': 'B', '2027-01-16': 'A' });
+  eq(trap.undoLayouts({ '2027-01-02': 'C' }, trap.layoutDifference({}, { '2027-01-02': 'C' })), {});
+});
+test('the layouts\' names come from the game, or plain letters', function () {
+  eq(trap.readLayoutNames({}).C, { name: 'Layout C (the big track)', big: true }); eq(trap.readLayoutNames(null).A, { name: 'Layout A', big: false });
+  eq(trap.readLayoutNames({ layouts: [{ id: 'B', name: 'The Long Way Back', length: 300, underground: false }] }).B.name, 'Layout B, The Long Way Back');
+});
+
 /* ---------- not open yet ---------- */
 test('"opens": missing is open, null is no date, a date is that day; anything else is no date', function () {
   eq([trap.readOpens({}), trap.readOpens({ opens: null }), trap.readOpens({ opens: '2027-03-06' }), trap.readOpens({ opens: 'soon' })], [undefined, null, '2027-03-06', null]);

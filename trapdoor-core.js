@@ -120,6 +120,76 @@
     return list.length >= max ? null : { list: tidy(list.concat(date)), on: true };
   }
 
+  /* ---------- the go-karts' track ---------- */
+  // Three layouts: A and B in the courtyard (the small track), C underground too (the big one). One a
+  // day: every Saturday C; Sundays C and small by turns, C on BIG_SUNDAY; every other open day small.
+  // The small days are A and B by turns, in order, A on the first one after BIG_SUNDAY. His own
+  // choice for a day wins and does not move the turns of the others.
+  // layoutOf() is the one place that says so: the game's karts/rule.js layoutOn() is the same rule.
+  var LAYOUT_KEY = 'midtown.trapdoor.kartLayouts', LAYOUT_MAX = 400, LAYOUTS = ['A', 'B', 'C'], BIG_SUNDAY = '2026-12-27';
+  function isBig(date) {
+    var d = cal.weekday(date);
+    return d === 6 || (d === 0 && Math.abs(cal.daysBetween(BIG_SUNDAY, date) / 7) % 2 === 0);
+  }
+  // { layout, scheduled, chosen } for a day the karts run, null for one they do not.
+  function layoutOf(H, date, kartDays, choices) {
+    if (!kartsRun(H, date, kartDays)) return null;
+    var s = scheduledLayout(H, date, kartDays), own = choices[date];
+    return { layout: own || s, scheduled: s, chosen: !!own };
+  }
+  // The small days are counted from BIG_SUNDAY, either way; the count so far is kept for the next question.
+  var turns = { of: '' };
+  function scheduledLayout(H, date, kartDays) {
+    if (isBig(date)) return 'C';
+    var of = kartDays.join() + '|' + JSON.stringify(H.holidayWeeks) + H.weekendDays;
+    if (turns.of !== of) turns = { of: of, on: {}, last: BIG_SUNDAY, next: 0, first: BIG_SUNDAY, before: 1 };
+    while (turns.last < date) {
+      turns.last = dates.addDays(turns.last, 1);
+      if (kartsRun(H, turns.last, kartDays) && !isBig(turns.last)) turns.on[turns.last] = turns.next++ % 2 ? 'B' : 'A';
+    }
+    while (turns.first > date) {
+      turns.first = dates.addDays(turns.first, -1);
+      if (kartsRun(H, turns.first, kartDays) && !isBig(turns.first)) turns.on[turns.first] = turns.before++ % 2 ? 'B' : 'A';
+    }
+    return turns.on[date];
+  }
+  // The saved text → { date: 'A' | 'B' | 'C' }, only real days and layouts, the first LAYOUT_MAX of them.
+  function readLayouts(text) {
+    var o, out = {};
+    try { o = JSON.parse(text); } catch (e) { o = null; }
+    if (isObj(o)) Object.keys(o).filter(function (d) { return dates.isRealDate(d) && LAYOUTS.indexOf(o[d]) >= 0; }).sort().slice(0, LAYOUT_MAX).forEach(function (d) { out[d] = o[d]; });
+    return out;
+  }
+  // His choice for a day, or null for "as scheduled": { problem } or { choices }.
+  function chooseLayout(H, choices, date, layout, kartDays, today) {
+    var label = cal.dayLabel(date, { long: true }), out = {};
+    if (date < today) return { problem: label + ' is over, so its track stays as it was.' };
+    if (!kartsRun(H, date, kartDays)) return { problem: 'The karts do not run on ' + label + '. Open them that day first.' };
+    if (layout && !choices[date] && Object.keys(choices).length >= LAYOUT_MAX) return { problem: 'That is as many changed days as the game can keep (' + LAYOUT_MAX + ').' };
+    Object.keys(choices).concat(date).sort().forEach(function (d) { var l = d === date ? layout : choices[d]; if (l) out[d] = l; });
+    return { choices: out };
+  }
+  // As difference and undoChange, for the choices: what each changed day was before.
+  function layoutDifference(before, after) {
+    var was = {};
+    Object.keys(before).concat(Object.keys(after)).forEach(function (d) { if (before[d] !== after[d]) was[d] = before[d] || null; });
+    return was;
+  }
+  function undoLayouts(choices, was) {
+    var out = {};
+    Object.keys(choices).concat(Object.keys(was)).sort().forEach(function (d) { var l = d in was ? was[d] : choices[d]; if (l) out[d] = l; });
+    return out;
+  }
+  // site.json's layouts ({ id, name, length, underground }) → what to call each: { A: { name, big }, … }
+  function readLayoutNames(file) {
+    var out = {}, list = isObj(file) && Array.isArray(file.layouts) ? file.layouts.filter(isObj) : [];
+    LAYOUTS.forEach(function (id) {
+      var l = list.filter(function (x) { return x.id === id; })[0] || {}, big = typeof l.underground === 'boolean' ? l.underground : id === 'C';
+      out[id] = { name: 'Layout ' + id + (l.name ? ', ' + l.name : '') + (big ? ' (the big track)' : ''), big: big };
+    });
+    return out;
+  }
+
   /* ---------- has it opened? ---------- */
   // venue.json's "opens" → undefined (no such field: it is open), null (no date yet) or "YYYY-MM-DD".
   function readOpens(file) {
@@ -329,6 +399,8 @@
   var api = {
     KINDS: KINDS, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, clock: clock,
     readExtended: readExtended, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
+    LAYOUT_KEY: LAYOUT_KEY, LAYOUT_MAX: LAYOUT_MAX, LAYOUTS: LAYOUTS, layoutOf: layoutOf, readLayouts: readLayouts, chooseLayout: chooseLayout,
+    layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,
     readOpens: readOpens, isOpen: isOpen, opensWords: opensWords, difference: difference, undoChange: undoChange,
     readVenue: readVenue, readFloors: readFloors, shut: shut, startsFor: startsFor, unitsAt: unitsAt, typeAt: typeAt, typeName: typeName, unitName: unitName,
     readBookings: readBookings, fits: fits, slotsFor: slotsFor, windowFor: windowFor, playersProblem: playersProblem, book: book,

@@ -18,6 +18,9 @@ write('schedule.json', read('escape-rooms/schedule.json'));
 var h = read('trapdoor/hours.json');
 write('hours.json', { weekday: h.weekday, weekend: h.weekend, weekendDays: h.weekendDays, holidayWeeks: h.holidayWeeks, extended: h.extended });
 
+var k = read('trapdoor/karts/site.json');
+write('site.json', { layouts: k.layouts || [] });
+
 var s = read('trapdoor/staff/roster.json');
 write('roster.json', { shifts: s.shifts, roles: s.roles });
 

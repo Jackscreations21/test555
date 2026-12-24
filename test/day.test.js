@@ -77,6 +77,12 @@ test('rows: a series is one row with its step, first and last', function () {
   eq([r.every, r.count, r.entries.length], [75, 8, 16]);
   rows.forEach(function (x, i) { if (i) assert.ok(rows[i - 1].start <= x.start); });
 });
+test('the karts\' sessions carry the day\'s track; the game\'s changeover is a garage row; no kart crew on a day they are shut', function () {
+  var list = day.scheduleFor(world(WEEKEND, { track: 'Layout C, The Underground Run (the big track)', game: [{ start: '07:33', end: '07:43', floor: 'yard', what: 'The track is changed over to layout C', kind: 'change' }] }));
+  assert.strictEqual(list[0].kind, 'garage');
+  assert.ok(list.filter(function (e) { return e.kind === 'race'; }).every(function (e) { return /^Layout C,/.test(e.series.about); }));
+  assert.ok(!day.scheduleFor(world(WEEKDAY)).some(function (e) { return e.floor === 'yard'; }));
+});
 test('his bookings stand in their place', function () {
   var list = day.scheduleFor(world(WEEKDAY, { bookings: [{ start: hm('15:00'), minutes: 60, floor: 'f4', title: 'Bowling', words: 'Lane 3' }] }));
   var i = list.findIndex(function (e) { return e.kind === 'mine'; });

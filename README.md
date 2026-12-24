@@ -170,7 +170,15 @@ For the go-karts, press **Karts open** in the same box, then click a weekday. A 
 weekends and in holiday weeks. The two choices are separate: extended hours do not open the karts, and a kart day keeps its hours.
 
 Weekends and holiday weeks have the long hours already and cannot be switched. If you have a booking that no longer fits
-after a change, the page tells you. Your extended days and kart days are kept in that browser on that device, ready for the game.
+after a change, the page tells you. Your extended days, kart days and track choices are kept in that browser on that device, ready for the game.
+
+### Which track the go-karts use
+
+There are three layouts: A and B are the small track in the courtyard, C is the big one that also goes underground. Every Saturday is C; Sundays
+take turns between C and the small track (C on Sunday 27 December 2026); every other day the karts run is small, A and B by turns.
+The letter beside the little kart on the calendar says which. To change a day, open it, press the **Go-karts** tab and pick
+**As scheduled**, **A**, **B** or **C**; or, for several days, press **Edit hours**, then **Track**, pick one and click the days. A day you changed
+has a purple edge and says "Your choice". Undo and **Clear all my track choices** work as for the others.
 
 ### Booking
 
@@ -203,6 +211,7 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | --- | --- | --- |
 | `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", …]`, the extended days, in order |
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
+| `midtown.trapdoor.kartLayouts` | this page | `{"YYYY-MM-DD": "A", "B" or "C", …}`, only the days he changed, in order, at most 400 |
 | `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
 | `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) |
 | `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
