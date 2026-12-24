@@ -1,4 +1,5 @@
 {
+ "opens": null,
  "floors": [
   {
    "id": "b1",
@@ -26,6 +27,7 @@
    "name": "4th floor: bowling"
   }
  ],
+ "outdoor": [],
  "rooms": {
   "f1": {
    "party-1": [

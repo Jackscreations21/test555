@@ -8,7 +8,8 @@
 
    The rooms keep the building's hours, which change from day to day (trapdoor-core.js). The page puts
    them on the timetable as t.hours = function (date) { return { open, close } } (minutes after
-   midnight), as the game does; without it the timetable file's own open and close stand. */
+   midnight), as the game does; without it the timetable file's own open and close stand.
+   While the building has not opened yet the page also puts t.isOpen = function (date) there. */
 (function (root) {
   'use strict';
 
@@ -114,9 +115,10 @@
   // The day on which a date's games open for booking.
   function opensOn(t, date) { return dates.addDays(date, -t.bookAheadDays); }
 
-  /* One slot: 'past' (it has started), 'early' (not open for booking yet), 'late' (too close to the
+  /* One slot: 'soon' (the building has not opened yet by that day), 'past' (it has started), 'early' (not open for booking yet), 'late' (too close to the
      start) or 'free'. A game exactly bookCutoffMin away can still be booked. */
   function windowOf(t, date, start, now) {
+    if (t.isOpen && !t.isOpen(date)) return 'soon';
     var left = minutesUntil(date, start, now);
     if (left <= 0) return 'past';
     if (cal.daysBetween(now.date, date) > t.bookAheadDays) return 'early';
@@ -177,6 +179,7 @@
     if (startsFor(t, room.number, date).indexOf(start) < 0) return { problem: 'There is no game at that time.' };
     if (bookingAt(bookings, date, room.number, start)) return { problem: 'You already have this game.' };
     var w = windowOf(t, date, start, now);
+    if (w === 'soon') return { problem: 'The building is not open yet that day.' };
     if (w === 'past') return { problem: 'This game has already started.' };
     if (w === 'late') return { problem: 'Booking for this game has closed.' };
     if (w === 'early') return { problem: 'This game opens for booking on ' + cal.dayLabel(opensOn(t, date), { long: true }) + '.' };

@@ -1,0 +1,188 @@
+{
+ "shifts": {
+  "beforeOpen": 45,
+  "afterClose": 35,
+  "overlap": 30,
+  "breakShort": 20,
+  "breakLong": 30,
+  "longFrom": 6.5,
+  "note": "minutes. The early shift comes 45 minutes before the doors open; the late shift half an hour before the middle of the day; a break is 20 minutes, 30 in a shift longer than six and a half hours. swap (on a role): minutes from the middle of the day at which that team changes over, so the building never changes over all at once"
+ },
+ "roles": [
+  {
+   "id": "general-manager",
+   "team": "manager",
+   "name": "General manager",
+   "floor": "f1",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 46,
+   "once": true,
+   "hours": 8.5
+  },
+  {
+   "id": "duty-manager",
+   "team": "manager",
+   "name": "Duty manager",
+   "floor": "f1",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 32
+  },
+  {
+   "id": "front-desk",
+   "team": "desk",
+   "name": "Front desk",
+   "floor": "f1",
+   "weekday": 3,
+   "weekend": 4,
+   "rate": 19,
+   "swap": -30
+  },
+  {
+   "id": "game-master",
+   "team": "escape",
+   "name": "Game master",
+   "floor": "f2",
+   "for": "escape",
+   "weekday": 4,
+   "weekend": 6,
+   "rate": 21
+  },
+  {
+   "id": "set-crew",
+   "team": "crew",
+   "name": "Set crew",
+   "floor": "f2",
+   "for": "escape",
+   "weekday": 1,
+   "weekend": 2,
+   "rate": 24
+  },
+  {
+   "id": "lane-staff",
+   "team": "bowling",
+   "name": "Bowling host",
+   "floor": "f4",
+   "for": "bowling",
+   "weekday": 4,
+   "weekend": 5,
+   "rate": 19,
+   "swap": -40
+  },
+  {
+   "id": "pinsetter-technician",
+   "team": "tech",
+   "name": "Pinsetter technician",
+   "floor": "f4",
+   "for": "bowling",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 34,
+   "swap": -55
+  },
+  {
+   "id": "arcade-staff",
+   "team": "arcade",
+   "name": "Arcade attendant",
+   "floor": "f3",
+   "for": "arcade",
+   "weekday": 3,
+   "weekend": 3,
+   "rate": 19,
+   "swap": 35
+  },
+  {
+   "id": "arcade-technician",
+   "team": "tech",
+   "name": "Arcade technician",
+   "floor": "f3",
+   "for": "arcade",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 32,
+   "swap": 25
+  },
+  {
+   "id": "laser-marshal",
+   "team": "lasertag",
+   "name": "Laser tag marshal",
+   "floor": "b1",
+   "for": "lasertag",
+   "weekday": 4,
+   "weekend": 4,
+   "rate": 19,
+   "swap": 50
+  },
+  {
+   "id": "golf-host",
+   "team": "minigolf",
+   "name": "Mini golf host",
+   "floor": "b1",
+   "for": "minigolf",
+   "weekday": 2,
+   "weekend": 2,
+   "rate": 19,
+   "swap": -15
+  },
+  {
+   "id": "cafe-staff",
+   "team": "cafe",
+   "name": "Café",
+   "floor": "f1",
+   "weekday": 3,
+   "weekend": 6,
+   "rate": 21,
+   "swap": -45
+  },
+  {
+   "id": "party-host",
+   "team": "host",
+   "name": "Party host",
+   "floor": "f1",
+   "weekday": 1,
+   "weekend": 2,
+   "rate": 19
+  },
+  {
+   "id": "cleaner",
+   "team": "cleaner",
+   "name": "Cleaner",
+   "floor": "f1",
+   "weekday": 3,
+   "weekend": 6,
+   "rate": 23,
+   "swap": -20
+  },
+  {
+   "id": "security",
+   "team": "security",
+   "name": "Security",
+   "floor": "f1",
+   "weekday": 1,
+   "weekend": 2,
+   "rate": 24,
+   "swap": 15
+  },
+  {
+   "id": "maintenance",
+   "team": "maintenance",
+   "name": "Maintenance",
+   "floor": "f1",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 34
+  },
+  {
+   "id": "night-cleaner",
+   "team": "cleaner",
+   "name": "Night cleaner",
+   "floor": "f1",
+   "weekday": 3,
+   "weekend": 4,
+   "rate": 25,
+   "night": true,
+   "hours": 3
+  }
+ ]
+}

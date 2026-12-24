@@ -27,10 +27,11 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
 | `trapdoor.html`, `trapdoor.js` | The Trapdoor's calendar and booking page. |
-| `trapdoor-core.js`, `escape-core.js` | Its rules: opening hours, extended days, lanes, matches, tee times and party rooms; and the escape rooms. |
+| `trapdoor-core.js`, `escape-core.js`, `day-core.js` | Its rules: opening hours and date, extended days, kart days, lanes, matches, tee times and party rooms; the escape rooms; everything in a day. |
+| `game-files.js`, `front.js` | Fetching the game's files; the "Opening soon" on the front page's card. |
 | `escape.html` | The old address: goes to `trapdoor.html#escape`. |
 | `data/` | Saved copies of the game's files about The Trapdoor, used only when the game's own cannot be reached. |
-| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
+| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js`, `node test/day.test.js` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
@@ -152,21 +153,39 @@ Please read this part.
 Every day on the calendar shows its hours and what kind of day it is: a weekday, a weekend, a holiday week (with its name) or
 a day you extended.
 
-### Extending the hours of a day
+### Not open yet
+
+The game's `assets/trapdoor/venue.json` says when the building opens: `"opens": null` (no date yet) or `"opens": "2027-03-06"`. Until
+then the front page and this page say "Opening soon" (or the date), the calendar shows the planned hours in grey, and nothing can
+be booked for a day before it opens. Without an `opens` line the building counts as open. **Edit hours** works all along.
+
+### Extending the hours of a day, and opening the go-karts
 
 1. Press **Edit hours** above the calendar.
 2. Click a weekday. It turns purple and gets the long weekend hours. Click it again to put it back.
 3. **Undo** takes back the last change; **Clear all my extended days** takes them all off (Undo brings them back).
 4. Press **Edit hours** again when you are done.
 
+For the go-karts, press **Karts open** in the same box, then click a weekday. A little kart on a day means they run. They always run at
+weekends and in holiday weeks. The two choices are separate: extended hours do not open the karts, and a kart day keeps its hours.
+
 Weekends and holiday weeks have the long hours already and cannot be switched. If you have a booking that no longer fits
-after a change, the page tells you. Your extended days are kept in that browser on that device, ready for the game.
+after a change, the page tells you. Your extended days and kart days are kept in that browser on that device, ready for the game.
 
 ### Booking
 
-Click a day, pick a tab (escape rooms, bowling, laser tag, mini golf, party rooms), click a green time, say how many people,
+Click a day, pick a tab (escape rooms, bowling, laser tag, mini golf, go-karts, party rooms), click a green time, say how many people,
 and press **Book it**. The arcade needs no booking. To cancel, press **View or cancel** under My bookings. Something the game has
 not opened yet says "Opening soon", and opens here by itself when it opens there.
+
+### The whole day
+
+Press **The whole day** above the tabs to see everything that happens on the day you clicked, from the first staff arriving to the night clean:
+floor by floor, or in **One list by time**. Pick a floor to see only that one. Rows with an arrow open to show every single time. Today has a "Now"
+line, your own bookings are filled in, and **Print** puts it on paper. "About" marks a time that is an estimate.
+
+The list is the game's own (`daySchedule` in its `assets/trapdoor/schedule.js`) once the game has it and says when it opens; until then
+`day-core.js` works it out from the game's hours, booking rules, escape timetable and staff list (`staff/roster.json`).
 
 ### Where it all comes from
 
@@ -185,8 +204,9 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | Key | Who writes it | What it is |
 | --- | --- | --- |
 | `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", …]`, the extended days, in order |
+| `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
 | `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
-| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag and golf |
+| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag and golf; for the karts 0 is gas and 1 electric |
 | `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
 
 ## If the page looks out of date

@@ -200,6 +200,72 @@ test('overlaps are found across everything, back to back is fine', function () {
   eq(trap.clashes(list, list[1]), []);
 });
 
+/* ---------- the go-karts' days ---------- */
+var KDAY = '2027-01-06';   // a Wednesday
+test('the karts run at weekends, in holiday weeks and on the days he marks, and on no others', function () {
+  function runs(d, k) { return trap.dayOf(H, d, [], k || []).karts; }
+  eq([runs('2027-01-09'), runs('2027-01-10'), runs('2026-12-23'), runs('2027-01-01'), runs(KDAY), runs(KDAY, [KDAY])], [true, true, true, true, false, true]);
+});
+test('extended hours do not start the karts, and a kart day keeps its hours', function () {
+  var x = trap.dayOf(H, KDAY, [KDAY], []), k = trap.dayOf(H, KDAY, [], [KDAY]);
+  eq([x.kind, x.karts], ['extended', false]); eq([k.kind, k.open, k.close, k.karts], ['weekday', 600, 1200, true]);
+});
+test('marking a kart day on and off; weekends, holiday weeks and days gone by do not switch', function () {
+  eq(trap.toggleKartDay(H, KDAY, ['2027-01-12'], '2026-12-23'), { list: [KDAY, '2027-01-12'], on: true });
+  eq(trap.toggleKartDay(H, KDAY, [KDAY], '2026-12-23'), { list: [], on: false });
+  ['2027-01-09', '2026-12-30'].forEach(function (d) { assert.ok(/already/.test(trap.toggleKartDay(H, d, [], '2026-12-23').problem)); });
+  assert.ok(/over/.test(trap.toggleKartDay(H, '2026-12-16', [], '2026-12-23').problem));
+  var full = []; for (var d = '2028-01-01'; full.length < 400; d = dates.addDays(d, 1)) full.push(d);
+  assert.ok(/400/.test(trap.toggleKartDay(H, KDAY, full, '2026-12-23').problem));
+});
+test('the next kart day: the coming weekend or a marked day before it, never before the building opens', function () {
+  eq(trap.nextKartDay(H, '2027-01-04', [], undefined), '2027-01-09'); eq(trap.nextKartDay(H, '2027-01-04', [KDAY], undefined), KDAY);
+  eq(trap.nextKartDay(H, '2027-01-04', [], '2027-01-10'), '2027-01-10'); eq(trap.nextKartDay(H, '2027-01-04', [], null), null);
+});
+test('the go-karts are listed before the game has them, not open, and the game\'s own entry wins', function () {
+  var v = trap.withKarts(trap.readVenue(VENUE)), k = item('karts', v);
+  assert.strictEqual(k.ready, false); assert.strictEqual(v[v.length - 1].kind, 'party');
+  var f = copy(ALL_READY); f.attractions.karts = KARTS;
+  var g = trap.withKarts(trap.readVenue(f));
+  assert.strictEqual(g.filter(function (i) { return i.kind === 'karts'; }).length, 1); eq([item('karts', g).ready, item('karts', g).rule.max], [true, 6]);
+});
+var KARTS = { ready: true, name: 'Go-karts', floor: 'yard', book: { unit: 'race', units: 1, minParty: 1, maxParty: 6, slotMinutes: 15, everyMinutes: 15 } };
+test('karts are booked only on a day they run', function () {
+  var f = copy(ALL_READY); f.attractions.karts = KARTS;
+  var it = item('karts', trap.readVenue(f)), on = trap.dayOf(H, KDAY, [], [KDAY]), off = trap.dayOf(H, KDAY, [], []), w = { date: KDAY, start: '15:00', unit: 0, players: 2 };
+  var b = trap.book(it, on, w, at(KDAY, '10:00'), [], T).booking;
+  assert.strictEqual(b.kind, 'karts'); eq(trap.readBookings(JSON.stringify([b])), [b]);
+  assert.ok(/do not run/.test(trap.book(it, off, w, at(KDAY, '10:00'), [], T).problem));
+  eq(trap.slotsFor(it, off, KDAY, at(KDAY, '10:00'), [], T), []); assert.strictEqual(trap.fits(it, off, b), false); assert.strictEqual(trap.fits(it, on, b), true);
+});
+
+test('kart sessions: gas and electric turn about, open track is not booked, the unit is the type', function () {
+  var it = item('karts', trap.withKarts(trap.readVenue(VENUE))), r = it.rule, on = trap.dayOf(H, KDAY, [], [KDAY]), s = trap.startsFor(r, on);
+  eq([s[0], s[1], s[s.length - 1]], ['10:15', '10:30', '19:30']);
+  eq(s.slice(0, 5).map(function (x) { return trap.typeAt(r, on, x); }), ['gas', 'electric', 'gas', 'open', 'electric']);
+  eq(s.slice(0, 4).map(function (x) { return trap.unitsAt(r, on, x); }), [[0], [1], [0], []]); assert.strictEqual(trap.unitName(r, 1), 'Electric');
+  it = Object.assign({}, it, { ready: true });
+  function go(start, unit) { return trap.book(it, on, { date: KDAY, start: start, unit: unit, players: 2 }, at(KDAY, '08:00'), [], T); }
+  assert.ok(go('10:30', 1).booking); assert.ok(go('10:30', 0).problem); assert.ok(go('11:00', 0).problem);
+});
+
+/* ---------- not open yet ---------- */
+test('"opens": missing is open, null is no date, a date is that day; anything else is no date', function () {
+  eq([trap.readOpens({}), trap.readOpens({ opens: null }), trap.readOpens({ opens: '2027-03-06' }), trap.readOpens({ opens: 'soon' })], [undefined, null, '2027-03-06', null]);
+  eq([trap.isOpen(undefined, KDAY), trap.isOpen(null, KDAY), trap.isOpen('2027-03-06', '2027-03-05'), trap.isOpen('2027-03-06', '2027-03-06')], [true, false, false, true]);
+  eq([trap.opensWords(null), trap.opensWords('2027-03-06'), trap.opensWords('2027-03-06', true)], ['Opening soon', 'Opens Sat 6 Mar', 'Opens Saturday 6 March 2027']);
+});
+test('nothing can be booked for a day before it opens; from that day on it is as usual', function () {
+  var t = Object.create(T); t.isOpen = function (d) { return trap.isOpen('2026-12-16', d); };
+  var r = { number: 1, title: 'X', min: 2, max: 6, closed: false }, now = at('2026-12-15', '09:00');
+  assert.ok(/not open yet/.test(esc.book(t, r, '2026-12-15', '15:00', 2, '', now, []).problem));
+  assert.ok(esc.book(t, r, '2026-12-16', '15:00', 2, '', now, []).booking);
+  assert.strictEqual(esc.dayCount(t, [r], '2026-12-15', now, []).free, 0);
+  eq(trap.slotsFor(item('bowling'), WEEKDAY, '2026-12-15', now, [], t).filter(function (s) { return s.state !== 'soon'; }), []);
+  assert.ok(/not open yet/.test(trap.book(item('bowling'), WEEKDAY, want({ date: '2026-12-15' }), now, [], t).problem));
+  assert.ok(trap.book(item('bowling'), WEEKDAY, want({ date: '2026-12-16' }), now, [], t).booking);
+});
+
 /* ---------- against the game's own code ---------- */
 var GAME = process.argv[2];
 function game(name) { return path.join(GAME, 'assets', name); }
@@ -252,6 +318,7 @@ if (GAME) {
     var h = json('trapdoor/hours.json'), v = json('trapdoor/venue.json');
     Object.keys(HOURS).forEach(function (k) { eq(HOURS[k], h[k], k); });
     Object.keys(VENUE.attractions).forEach(function (k) { eq(VENUE.attractions[k].book, v.attractions[k].book, k); eq(VENUE.attractions[k].ready, v.attractions[k].ready, k); });
+    eq(VENUE.opens, v.opens === undefined ? null : v.opens); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
   });
 }
 
