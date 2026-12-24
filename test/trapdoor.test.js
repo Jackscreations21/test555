@@ -245,10 +245,10 @@ test('every Saturday is the big track; Sundays take turns from 27 December 2026,
   assert.strictEqual(track('2026-12-20') === 'C', false); assert.strictEqual(track('2026-12-13'), 'C');
 });
 test('small days are A and B by turns, A first, whatever kind of day they are; no track when the karts are shut', function () {
-  eq(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-03', '2027-01-17', '2027-01-31'].map(function (d) { return track(d); }), ['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B']);
-  eq(['2027-01-06', '2027-01-17'].map(function (d) { return track(d, ['2027-01-06']); }), ['A', 'B']);   // a day he marks takes a turn
+  eq(['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-03', '2027-01-17', '2027-01-31'].map(function (d) { return track(d); }), ['B', 'A', 'B', 'A', 'B', 'A', 'B', 'A']);
+  eq(['2027-01-06', '2027-01-17'].map(function (d) { return track(d, ['2027-01-06']); }), ['B', 'A']);   // a day he marks takes a turn
   assert.strictEqual(track('2027-01-06'), null);
-  eq(['2026-12-25', '2026-12-24'].map(function (d) { return track(d); }), ['B', 'A']);
+  eq(['2026-12-20', '2026-12-21', '2026-12-22', '2026-12-25'].map(function (d) { return track(d); }), ['B', 'A', 'B', 'A']);   // counted from Monday 21 December
 });
 test('asked in any order, the answer is the same', function () {
   var days = ['2027-07-01', '2026-12-28', '2027-02-17', '2026-12-22', '2027-05-31'], a = days.map(function (d) { return track(d); });
@@ -257,7 +257,7 @@ test('asked in any order, the answer is the same', function () {
 test('his choice wins on its day and moves nobody else\'s turn; "as scheduled" takes it away', function () {
   var got = trap.chooseLayout(H, {}, '2026-12-28', 'C', [], '2026-12-23').choices;
   eq(got, { '2026-12-28': 'C' });
-  eq(trap.layoutOf(H, '2026-12-28', [], got), { layout: 'C', scheduled: 'A', chosen: true }); assert.strictEqual(track('2026-12-29', [], got), 'B');
+  eq(trap.layoutOf(H, '2026-12-28', [], got), { layout: 'C', scheduled: 'B', chosen: true }); assert.strictEqual(track('2026-12-29', [], got), 'A');
   eq(trap.chooseLayout(H, got, '2026-12-28', null, [], '2026-12-23').choices, {});
   eq(Object.keys(trap.chooseLayout(H, got, '2026-12-26', 'A', [], '2026-12-23').choices), ['2026-12-26', '2026-12-28']);
 });
@@ -374,6 +374,19 @@ if (GAME) {
       });
     });
     assert.ok(n > 500);
+  });
+  test('GAME: the track is the game\'s on every day of three years, with his kart days and his choices', async function () {
+    var M = await load('trapdoor/karts/rule.js'), R = M.makeRule((await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')));
+    if (!R.layoutOn) { console.log('     (this checkout has no layoutOn yet: not compared)'); return; }
+    assert.strictEqual(M.LAYOUT_KEY, trap.LAYOUT_KEY);
+    var own = { '2027-01-09': 'B', '2027-01-10': 'A' };
+    eq(M.parseLayouts(JSON.stringify(own)), trap.readLayouts(JSON.stringify(own)));
+    [[], EXT.slice().sort()].forEach(function (k) {
+      for (var d = '2026-12-01'; d < '2029-12-31'; d = dates.addDays(d, 1)) {
+        var t = trap.layoutOf(H, d, k, own);
+        eq([t && t.scheduled, t && t.layout], [R.layoutOn(d, new Set(k)), R.layoutOf(d, new Set(k), own)], d);
+      }
+    });
   });
   test('GAME: the saved copies in data/ are up to date', function () {
     var h = json('trapdoor/hours.json'), v = json('trapdoor/venue.json');

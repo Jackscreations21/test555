@@ -123,10 +123,10 @@
   /* ---------- the go-karts' track ---------- */
   // Three layouts: A and B in the courtyard (the small track), C underground too (the big one). One a
   // day: every Saturday C; Sundays C and small by turns, C on BIG_SUNDAY; every other open day small.
-  // The small days are A and B by turns, in order, A on the first one after BIG_SUNDAY. His own
+  // The small days are A and B by turns, in order, A on SMALL_FROM. His own
   // choice for a day wins and does not move the turns of the others.
   // layoutOf() is the one place that says so: the game's karts/rule.js layoutOn() is the same rule.
-  var LAYOUT_KEY = 'midtown.trapdoor.kartLayouts', LAYOUT_MAX = 400, LAYOUTS = ['A', 'B', 'C'], BIG_SUNDAY = '2026-12-27';
+  var LAYOUT_KEY = 'midtown.trapdoor.kartLayouts', LAYOUT_MAX = 400, LAYOUTS = ['A', 'B', 'C'], BIG_SUNDAY = '2026-12-27', SMALL_FROM = '2026-12-21';
   function isBig(date) {
     var d = cal.weekday(date);
     return d === 6 || (d === 0 && Math.abs(cal.daysBetween(BIG_SUNDAY, date) / 7) % 2 === 0);
@@ -137,12 +137,12 @@
     var s = scheduledLayout(H, date, kartDays), own = choices[date];
     return { layout: own || s, scheduled: s, chosen: !!own };
   }
-  // The small days are counted from BIG_SUNDAY, either way; the count so far is kept for the next question.
+  // The small days are counted from SMALL_FROM, either way; the count so far is kept for the next question.
   var turns = { of: '' };
   function scheduledLayout(H, date, kartDays) {
     if (isBig(date)) return 'C';
     var of = kartDays.join() + '|' + JSON.stringify(H.holidayWeeks) + H.weekendDays;
-    if (turns.of !== of) turns = { of: of, on: {}, last: BIG_SUNDAY, next: 0, first: BIG_SUNDAY, before: 1 };
+    if (turns.of !== of) turns = { of: of, on: {}, last: dates.addDays(SMALL_FROM, -1), next: 0, first: SMALL_FROM, before: 1 };
     while (turns.last < date) {
       turns.last = dates.addDays(turns.last, 1);
       if (kartsRun(H, turns.last, kartDays) && !isBig(turns.last)) turns.on[turns.last] = turns.next++ % 2 ? 'B' : 'A';
