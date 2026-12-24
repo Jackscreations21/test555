@@ -399,9 +399,21 @@ body.wide .masthead, body.wide main, body.wide .foot { max-width: 78rem; }
 .chip-word { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
 .chip-matinee { background: var(--mat-bg); border-color: var(--mat); color: var(--mat-ink); }
 .chip-evening { background: var(--eve-bg); border-color: var(--eve); color: var(--eve-ink); }
-.chip-other { background: var(--add-bg); border-color: var(--add); color: var(--ink); }
-.dot-other { background: var(--add); }
-.cal-detail .perf-other, .perf-other { border-left: 4px solid var(--add); padding-bottom: 0.9rem; }
+/* The other theatres' shows, each in its own colour */
+.show-green { --show: #2e7d32; --show-bg: #e3f1e1; }
+.show-purple { --show: #6b3fa0; --show-bg: #ece2f7; }
+.show-red { --show: #b0304f; --show-bg: #fae0e6; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .show-green { --show: #8fd694; --show-bg: #17301a; }
+  :root:not([data-theme="light"]) .show-purple { --show: #c9a6f2; --show-bg: #30214a; }
+  :root:not([data-theme="light"]) .show-red { --show: #ff9bb0; --show-bg: #45182a; }
+}
+:root[data-theme="dark"] .show-green { --show: #8fd694; --show-bg: #17301a; }
+:root[data-theme="dark"] .show-purple { --show: #c9a6f2; --show-bg: #30214a; }
+:root[data-theme="dark"] .show-red { --show: #ff9bb0; --show-bg: #45182a; }
+.chip-other { background: var(--show-bg); border-color: var(--show); color: var(--ink); }
+.dot-other { background: var(--show); }
+.cal-detail .perf-other, .perf-other { border-left: 4px solid var(--show); padding-bottom: 0.9rem; }
 .chip.is-past, .dot.is-past { opacity: 0.45; }
 .cal-day.all-past .cal-num { color: var(--done); }
 .chip.is-example { border-left-style: dashed; }
@@ -521,6 +533,7 @@ body.has-bar .foot { padding-bottom: 5rem; }
   .dot { width: 0.55rem; height: 0.55rem; border-radius: 50%; }
   .dot-matinee { background: var(--mat); }
   .dot-evening { background: var(--eve); }
+  .dot-other { background: var(--show); }
   .dot.ghost-add { background: transparent; border: 2px solid var(--add); }
   .dot.ghost-remove { opacity: 0.35; }
   .dot-count { font: 700 0.68rem/1 var(--sans); color: var(--muted); margin-left: 1px; }

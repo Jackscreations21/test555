@@ -1,4 +1,4 @@
-/* Tests for the birthday packages and the leagues (extras-core.js), which are worked out by the game's own code.
+/* Tests for the birthday packages, the company bookings and the leagues (extras-core.js), which are worked out by the game's own code.
    Run: node test/extras.test.js <path to midtown_theater_gms>   (without the path only a few can run) */
 'use strict';
 var assert = require('assert');
@@ -11,14 +11,14 @@ function test(name, fn) {
   catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + (e && e.stack ? e.stack.split('\n').slice(0, 5).join('\n     ') : e)); }
 }
 test('without the game\'s code, or with code it does not know, there is nothing to offer', function () {
-  assert.strictEqual(extra.make(null, {}, {}), null); assert.strictEqual(extra.make({ hours: {}, bookings: {}, packages: {}, leagues: {} }, { attractions: {} }, {}), null);
+  assert.strictEqual(extra.make(null, {}, {}), null); assert.strictEqual(extra.make({ hours: {}, bookings: {}, packages: {}, groups: {}, leagues: {} }, { attractions: {} }, {}), null);
 });
 
 (async function () {
   if (GAME) {
     var load = function (n) { return import(require('url').pathToFileURL(path.resolve(GAME, 'assets/trapdoor', n)).href); };
     var json = function (n) { return JSON.parse(fs.readFileSync(path.resolve(GAME, 'assets/trapdoor', n), 'utf8')); };
-    var V = json('venue.json'), HF = json('hours.json'), M = { hours: await load('hours.js'), bookings: await load('bookings.js'), packages: await load('extras/packages.js'), leagues: await load('extras/leagues.js') };
+    var V = json('venue.json'), HF = json('hours.json'), M = { hours: await load('hours.js'), bookings: await load('bookings.js'), packages: await load('extras/packages.js'), groups: await load('extras/groups.js'), leagues: await load('extras/leagues.js') };
     run(extra.make(M, V, HF), V, HF, M);
   }
   console.log('\n' + passed + ' passed, ' + failed + ' failed' + (GAME ? '' : ' (the rest need the game: give the path to its checkout)'));
@@ -79,6 +79,45 @@ function run(E, V, HF, M) {
     eq(E.starts(p, SAT, none, [mine], play).filter(function (e) { return e.start === x.start; })[0].rooms, []);
   });
 
+  test('company bookings: weekdays only, inside the hours, every start one the game takes, for 15 and for 30', function () {
+    var n = 0;
+    E.companies.options.forEach(function (g) {
+      [SAT, '2026-12-23'].forEach(function (d) { eq(E.groupStarts(g, d, none, [], play), []); });
+      eq(E.groupStarts(g, WED, { extended: [WED], kartDays: [], leagues: '' }, [], play), []);
+      [[WED, none, 960, 1260], [WED, { extended: [WED + ' full'], kartDays: [], leagues: '' }, 600, 1200]].forEach(function (d) {
+        [15, 30].forEach(function (size) {
+          var l = E.groupStarts(g, d[0], d[1], [], play, size); assert.ok(l.length, g.id);
+          l.forEach(function (x) { n++; assert.ok(x.free && esc.toMin(x.start) >= d[2] && x.end <= d[3]); assert.ok(E.taken([{ id: 'x', kind: 'group', group: g.id, date: d[0], start: x.start, players: size, team: '' }], d[0], d[1]).length); });
+        });
+      });
+    });
+    assert.ok(n > 20);
+  });
+  test('a company booking has the game\'s shape; one a day; 15 to 30 people; the usual window', function () {
+    var g = E.groupOf('lanes'), ok = now('2027-01-12', '09:00'), x = E.groupStarts(g, WED, none, [], play)[0];
+    function go(n, t, list, s) { return E.bookGroup(g, WED, s || x.start, n, ' Acorn ', t || ok, none, list || [], play, win); }
+    var b = go(24).booking; eq(b, { id: WED + '-group-lanes-' + x.start.replace(':', ''), kind: 'group', group: 'lanes', date: WED, start: x.start, players: 24, team: 'Acorn' });
+    eq(trap.readBookings(JSON.stringify([b])), [b]); assert.strictEqual(E.endOf(b, none), x.end);
+    assert.ok(/at least 15/.test(go(14).problem)); assert.ok(/30 people at most/.test(go(31).problem)); assert.ok(go(NaN).problem); assert.ok(go(15).booking && go(30).booking);
+    assert.ok(/one a day/.test(go(20, ok, [b]).problem)); assert.ok(/opens for booking/.test(go(20, now('2027-01-10', '09:00')).problem)); assert.ok(/not on offer/.test(go(20, ok, [], '03:33').problem));
+    var both = E.groupStarts(E.groupOf('both'), WED, none, [b], play); assert.ok(both.length && both.every(function (e) { return !e.free; }));
+  });
+  test('a company keeps its lanes from everything else, and keeps off his own', function () {
+    var g = E.groupOf('lanes'), x = E.groupStarts(g, WED, none, [], play)[0], b = E.bookGroup(g, WED, x.start, 30, '', now('2027-01-12', '09:00'), none, [], play, win).booking;
+    var day = trap.dayOf(H, WED, [], []), it = ITEMS.filter(function (i) { return i.kind === 'bowling'; })[0]; day.holds = E.holds(WED, none, [b]);
+    var s = trap.slotsFor(it, day, WED, now(WED, '00:00'), [], win).filter(function (e) { return e.start === x.start; })[0]; eq([s.free, s.kept], [[], true]);
+    var lane = { id: 'l', kind: 'bowling', unit: E.taken([b], WED, none)[0].unit, date: WED, start: x.start, players: 2, team: '' };
+    assert.strictEqual(E.groupStarts(g, WED, none, [lane], play)[0].free, false);
+    var w = E.groupWords(E.groupStarts(E.groupOf('bullseye'), WED, none, [], play)[0]); eq(w.map(function (l) { return l.what.split(',')[0]; }), ['Axe', 'Darts']);
+  });
+  test('on a league night the lanes the league has are not sold to a company', function () {
+    E.groupStarts(E.groupOf('lanes'), TUE, none, [], play, 30).forEach(function (x) { var a = esc.toMin(x.start); assert.strictEqual(x.free, a + 60 <= 1140 || a >= 1230, x.start); });
+  });
+  test('the hours are the game\'s own on every kind of day', function () {
+    [[SAT, []], [WED, []], [WED, [WED]], [WED, [WED + ' full']], ['2026-12-23', []], ['2027-01-08', []]].forEach(function (d) {
+      var q = trap.dayOf(H, d[0], d[1]); eq(E.hoursOn(d[0], { extended: d[1] }), { open: q.open, close: q.close });
+    });
+  });
   test('the bowling league is on Tuesdays at 7 pm, the karts\' on the week\'s first open day', function () {
     var t = E.nights(TUE, none); eq([t.length, t[0].kind, t[0].start, t[0].end], [1, 'bowling', 1140, 1230]); assert.ok(/eight|8 teams on lanes 5 to 12/.test(t[0].what));
     eq(E.nights(WED, none), []); eq(E.nights(SAT, none).map(function (n) { return n.kind; }), ['karts']); eq(E.nights('2027-01-10', none), []);

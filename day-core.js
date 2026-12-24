@@ -10,7 +10,7 @@
    An entry: { start, end (or null), floor, what, kind, series, more, power, guess, soon, mine }
      start, end   minutes after midnight; past 1440 is after midnight
      floor        a level of venue.json, or 'all' for the whole building
-     kind         staff, doors, open, game, reset, session, race, package, league, garage, glow, clean, last, night,
+     kind         staff, doors, open, game, reset, session, race, package, group, league, garage, glow, clean, last, night,
                   change (the kart crew change the track over), mine
      room         the escape room's number
      series       entries with the same one are shown as one row that opens: { key, name, about? }
@@ -58,9 +58,9 @@
       var k = w.items.filter(function (i) { return i.kind === 'karts'; })[0], ids = w.game.reduce(function (a, x) { return x.kind === 'heat' && a.indexOf(x.layout) < 0 ? a.concat(x.layout) : a; }, []);
       return [race(k, start, end, e.kart, ids.length > 1 ? 'Layouts ' + ids.join(', then ') : w.track, ids.length > 1 ? 'layout ' + e.layout : '')];
     }
-    if (e.kind === 'package' && Array.isArray(e.starts)) {
+    if ((e.kind === 'package' || e.kind === 'group') && Array.isArray(e.starts)) {
       var name = colon > 0 ? e.what.slice(0, colon) : e.what;
-      return e.starts.map(function (t) { return { start: esc.toMin(t), end: null, floor: e.floor, what: 'Can begin', kind: 'package', series: { key: 'package ' + e.package, name: name, about: colon > 0 ? e.what.slice(colon + 1).trim() : '' } }; });
+      return e.starts.map(function (t) { return { start: esc.toMin(t), end: null, floor: e.floor, what: 'Can begin', kind: e.kind, series: { key: e.kind + ' ' + (e.package || e.group), name: name, about: colon > 0 ? e.what.slice(colon + 1).trim() : '' } }; });
     }
     if (!e.every || !it) return [one];
     if (e.kind === 'karts') return w.game.some(function (x) { return x.kind === 'heat'; }) ? [] : races(it, w.day, w.track);

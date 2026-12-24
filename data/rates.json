@@ -1,0 +1,61 @@
+{
+ "trapdoor": {
+  "sales": {
+   "escape": {
+    "each": 45,
+    "peak": 49,
+    "peakFrom": "17:00",
+    "note": "a player's ticket; the US median is $44.99. peak: Fridays from 5:00 pm, weekends and holiday weeks. The Escape Game at Times Square asks $47"
+   },
+   "bowling": {
+    "weekday": 50,
+    "evening": 65,
+    "weekend": 80,
+    "eveningFrom": "17:00",
+    "shoes": 6,
+    "note": "a lane for an hour (up to six people): weekday, weekday evening, weekend or holiday; then shoe hire a head. Manhattan lanes ask about $50 an hour, or $9 to $12 a head a game"
+   },
+   "arcade": {
+    "each": 26,
+    "note": "what one visitor puts on a play card; a whole afternoon out at a place like this is about $35"
+   },
+   "lasertag": {
+    "each": 14,
+    "note": "a match; $10 to $15 is usual"
+   },
+   "minigolf": {
+    "each": 16,
+    "note": "a round of eighteen glowing holes; New York asks $12 to $22"
+   },
+   "karts": {
+    "each": 32,
+    "note": "one driver, one heat of eight minutes; indoor tracks round New York ask $27 to $35 a race"
+   },
+   "axe": {
+    "each": 19,
+    "note": "a head for half an hour on an axe lane or a dart oche; axe places in New York ask $35 to $45 a head an hour, darts less"
+   },
+   "climb": {
+    "each": 29,
+    "note": "a session with a harness and shoes; day passes at New York climbing gyms are $30 to $39"
+   },
+   "vr": {
+    "each": 17,
+    "note": "twenty minutes; virtual reality arcades ask $15 to $25"
+   },
+   "cafe": {
+    "each": 15,
+    "note": "food and drink a head at the cafe"
+   },
+   "party": {
+    "room": 350,
+    "each": 32,
+    "note": "a party room for the afternoon, then food and a host a head"
+   },
+   "shop": {
+    "each": 9,
+    "note": "what somebody who stops at the shop spends, on average"
+   }
+  }
+ }
+}

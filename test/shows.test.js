@@ -22,9 +22,20 @@ test('then every evening at 7:30 pm, with 2:00 pm matinees on Saturdays and Sund
   for (var n = 0, e = '2027-01-01'; e <= '2027-01-31'; e = dates.addDays(e, 1)) n += shows.curtains(B, e).length;
   assert.strictEqual(n, 30 + 9);   // 30 evenings; five Sundays and four Saturdays
 });
+function show(id) { return LIST.filter(function (s) { return s.id === id; })[0]; }
+test('Hamilton: from Friday 1 January at 8:00 pm, 2:30 pm at weekends', function () {
+  var h = show('hamilton'); eq(['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map(function (d) { return shows.curtains(h, d); }), [[], ['20:00'], ['14:30', '20:00'], ['14:30', '20:00'], ['20:00']]);
+});
+test('The Heist: from Sunday 17 January at 7:00 pm, no matinee that day, 1:00 pm at weekends after', function () {
+  var h = show('heist'); eq(['2027-01-16', '2027-01-17', '2027-01-18', '2027-01-23', '2027-01-24'].map(function (d) { return shows.curtains(h, d); }), [[], ['19:00'], ['19:00'], ['13:00', '19:00'], ['13:00', '19:00']]);
+});
+test('each show is one entry a day with its times, in a colour of its own', function () {
+  eq(shows.byShow(LIST, '2027-01-23').map(function (x) { return [x.show.id, x.curtains.join(), shows.color(x.show)]; }), [['hamilton', '14:30,20:00', 'purple'], ['beetlejuice', '14:00,19:30', 'green'], ['heist', '13:00,19:00', 'red']]);
+  eq(shows.byShow(LIST, '2027-01-01').length, 1); eq(shows.byShow(LIST, '2026-12-30'), []);
+});
 test('a dark date has nothing', function () { eq(shows.curtains(Object.assign({}, B, { dark: ['2027-01-09'] }), '2027-01-09'), []); });
 test('a day\'s performances are in order, each with its own id', function () {
-  eq(shows.on(LIST, '2027-01-03').map(function (p) { return [p.id, p.curtain]; }), [['beetlejuice-2027-01-03-matinee', '14:00'], ['beetlejuice-2027-01-03-evening', '19:30']]);
+  eq(shows.on([B], '2027-01-03').map(function (p) { return [p.id, p.curtain]; }), [['beetlejuice-2027-01-03-matinee', '14:00'], ['beetlejuice-2027-01-03-evening', '19:30']]);
 });
 test('in words, with am and pm', function () { assert.strictEqual(shows.words(B), 'From Saturday 2 January 2027, every evening at 7:30 pm, and at 2:00 pm too on Saturday and Sunday (only the evening on the opening day).'); });
 test('a damaged file or show is left out', function () { eq(shows.readShows(null), []); eq(shows.readShows({ shows: [null, {}, Object.assign({}, B, { opens: '2027-02-30' }), Object.assign({}, B, { evening: '7:30' })] }), []); });
@@ -32,10 +43,16 @@ test('a damaged file or show is left out', function () { eq(shows.readShows(null
 if (process.argv[2]) test('GAME: the opening day, the dark dates and the times are midtown.html\'s', function () {
   var page = fs.readFileSync(path.join(process.argv[2], 'midtown.html'), 'utf8');
   function between(a, b) { var i = page.indexOf(a); assert.ok(i >= 0, a); return page.slice(i, page.indexOf(b, i)); }
-  assert.strictEqual(/\n\s*cm: '(\d{4}-\d{2}-\d{2})'/.exec(between('const OPENINGS = {', '\n};'))[1], B.opens);
-  assert.strictEqual(/\n\s*cm:/.test(between('const DARK_DATES = {', '\n};')), B.dark.length > 0);
-  var h = /\nHOUSES\.cm = \{[^\n]*curtain: 19 \* 60 \+ 30, matinee: 14 \* 60, matineeDays: \[0, 6\]/.exec(page);
-  assert.ok(h, 'HOUSES.cm has another curtain'); eq([B.evening, B.matinee, B.matinee_days.slice().sort()], ['19:30', '14:00', [0, 6]]);
+  var opens = between('const OPENINGS = {', '\n};'), dark = between('const DARK_DATES = {', '\n};');
+  function minutes(t) { return t.split('+').reduce(function (n, x) { return n + x.split('*').reduce(function (m, y) { return m * +y; }, 1); }, 0); }
+  function hhmm(t) { var m = minutes(t); return dates && ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); }
+  [['hamilton', 'h1', /\n  h1: \{ name: 'house 1'[^\n]*/], ['beetlejuice', 'cm', /\nHOUSES\.cm = \{[^\n]*/], ['heist', 't2', /\nconst T2_DAY = \{[^\n]*/]].forEach(function (x) {
+    var s = show(x[0]), line = x[2].exec(page)[0], t = /curtain: ([\d *+]+), matinee: ([\d *+]+), matineeDays: \[0, 6\]/.exec(line);
+    assert.strictEqual(new RegExp("\\n\\s*" + x[1] + ": '(\\d{4}-\\d{2}-\\d{2})'").exec(opens)[1], s.opens, x[0]);
+    eq([hhmm(t[1]), hhmm(t[2])], [s.evening, s.matinee], x[0]); eq(s.matinee_days.slice().sort(), [0, 6]);
+    var d = new RegExp("\\n\\s*" + x[1] + ": \\{([^}]*)\\}").exec(dark); eq(d ? d[1].match(/\d{4}-\d{2}-\d{2}/g) || [] : [], s.dark, x[0]);
+  });
+  assert.strictEqual(LIST.length, 3);
   assert.strictEqual(+/const DOORS_OPEN = (\d+)/.exec(page)[1], B.doors_minutes_before);
 });
 

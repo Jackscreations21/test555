@@ -329,9 +329,31 @@
     return rule.units > 1 ? rule.unit.charAt(0).toUpperCase() + rule.unit.slice(1) + ' ' + (unit + 1) : '';
   }
 
+  /* ---------- prices ---------- */
+  // The game's rates.json → what visitors pay here, or null: { escape: { each, peak, peakFrom }, … }.
+  function readPrices(file) {
+    var s = isObj(file) && isObj(file.trapdoor) ? file.trapdoor.sales : null;
+    return isObj(s) ? s : null;
+  }
+  /* What one thing costs at a time: { each (a head), flat (once, for the lane or the room), words, peak } or null.
+     The busy times are the game's (assets/money/ledger.js): days with the weekend's hours, and for the
+     escape rooms Friday evenings, for bowling every evening. */
+  function priceOf(prices, kind, day, date, start) {
+    var p = prices && prices[kind], long = day.kind !== 'weekday' && day.kind !== 'full';
+    function late(from) { return esc.isTime(from) && !!start && toMin(start) >= toMin(from); }
+    if (!isObj(p)) return null;
+    if (kind === 'bowling') {
+      var lane = long ? p.weekend : late(p.eveningFrom) ? p.evening : p.weekday;
+      return { each: p.shoes || 0, flat: lane, words: '$' + lane + ' a lane' + (p.shoes ? ', and $' + p.shoes + ' a head for shoes' : ''), peak: long || late(p.eveningFrom) };
+    }
+    if (kind === 'party') return { each: p.each, flat: p.room, words: '$' + p.room + ' for the room, and $' + p.each + ' a head for food and a host', peak: false };
+    var peak = kind === 'escape' && p.peak > p.each && (long || (cal.weekday(date) === 5 && late(p.peakFrom))), each = peak ? p.peak : p.each;
+    return { each: each, flat: 0, words: '$' + each + ' a head', peak: peak };
+  }
+
   /* ---------- bookings ---------- */
   function isBooking(b) {
-    var what = isObj(b) && (b.kind === 'package' ? typeof b.package === 'string' && !!b.package : KINDS.indexOf(b.kind) > 0 && b.kind !== 'arcade' && isWhole(b.unit, 0));
+    var what = isObj(b) && (b.kind === 'package' ? typeof b.package === 'string' && !!b.package : b.kind === 'group' ? typeof b.group === 'string' && !!b.group : KINDS.indexOf(b.kind) > 0 && b.kind !== 'arcade' && isWhole(b.unit, 0));
     return !!what && typeof b.id === 'string' && !!b.id &&
       dates.isRealDate(b.date) && esc.isTime(b.start) && isWhole(b.players, 1);
   }
@@ -398,7 +420,7 @@
     if (s.state === 'past') return { problem: 'That time has already started.' };
     if (s.state === 'late') return { problem: 'Booking for that time has closed.' };
     if (s.state === 'early') return { problem: 'That day opens for booking on ' + cal.dayLabel(esc.opensOn(windowFor(it.rule, win), want.date), { long: true }) + '.' };
-    if (held(it, day, want.unit, want.start)) return { problem: 'That one is taken: a league, or your birthday party, has it then.' };
+    if (held(it, day, want.unit, want.start)) return { problem: 'That one is taken: a league, or a party of yours, has it then.' };
     if (s.free.indexOf(want.unit) < 0) return { problem: 'You already have this one.' };
     if (adultsOnly(it.rule, want.unit) && want.adults !== true) return { problem: 'The axe lanes are for grown-ups only. With children, take a darts lane.' };
     var p = playersProblem(it, want.players);
@@ -410,12 +432,12 @@
   }
 
   /* Bookings of every kind in one list, soonest first: [{ kind, id, date, start, minutes, booking }].
-     packageMin(b): how long a birthday package is (extras-core.js). */
-  function everything(items, gameMin, escapes, others, packageMin) {
+     partyMin(b): how long a birthday package or a company booking is (extras-core.js). */
+  function everything(items, gameMin, escapes, others, partyMin) {
     var play = {};
     items.forEach(function (it) { if (it.rule) play[it.kind] = it.rule.play; });
     return escapes.map(function (b) { return { kind: 'escape', id: b.id, date: b.date, start: b.start, minutes: gameMin, booking: b }; })
-      .concat(others.map(function (b) { return { kind: b.kind, id: b.id, date: b.date, start: b.start, minutes: b.kind === 'package' ? packageMin && packageMin(b) || 150 : play[b.kind] || 60, booking: b }; }))
+      .concat(others.map(function (b) { return { kind: b.kind, id: b.id, date: b.date, start: b.start, minutes: b.kind === 'package' || b.kind === 'group' ? partyMin && partyMin(b) || 150 : play[b.kind] || 60, booking: b }; }))
       .sort(function (a, b) { var x = a.date + a.start, y = b.date + b.start; return x < y ? -1 : x > y ? 1 : 0; });
   }
   // The ones in that list still going on when something else would be. what: { date, start, minutes, id? }
@@ -434,7 +456,7 @@
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,
     readOpens: readOpens, isOpen: isOpen, opensWords: opensWords, difference: difference, undoChange: undoChange,
     readVenue: readVenue, readFloors: readFloors, shut: shut, startsFor: startsFor, unitsAt: unitsAt, typeAt: typeAt, typeName: typeName, unitName: unitName,
-    adultsOnly: adultsOnly, held: held,
+    adultsOnly: adultsOnly, held: held, readPrices: readPrices, priceOf: priceOf,
     readBookings: readBookings, fits: fits, slotsFor: slotsFor, windowFor: windowFor, playersProblem: playersProblem, book: book,
     everything: everything, clashes: clashes
   };

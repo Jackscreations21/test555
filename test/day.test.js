@@ -130,7 +130,9 @@ test('the game\'s own list is used when there is one: its rules opened up, its e
 });
 test('the game\'s birthday packages are a row each with every start; a league night is a row', function () {
   var rows = day.rowsOf(day.scheduleFor(world(WEEKDAY, { game: [{ start: '14:00', floor: 'f1', what: 'Birthday package Strike and Tag: An hour on two lanes', kind: 'package', package: 'strike', starts: ['14:00', '16:00'], last: '16:00', count: 2 },
+    { start: '10:30', floor: 'f4', what: 'Company booking, Company bowling: an hour on the lanes', kind: 'group', group: 'lanes', starts: ['10:30', '11:00', '11:30'], last: '11:30', count: 3 },
     { start: '19:00', end: '20:30', floor: 'f4', what: 'The Tuesday League: eight teams', kind: 'league', league: 'bowling' }] })));
+  eq(rows.filter(function (r) { return r.name === 'Company booking, Company bowling'; }).map(function (r) { return r.count; }), [3]);
   var p = rows.filter(function (r) { return r.name === 'Birthday package Strike and Tag'; })[0];
   eq([p.count, p.about, p.last], [2, 'An hour on two lanes', hm('16:00')]); eq(rows.filter(function (r) { return r.entries[0].kind === 'league'; })[0].start, hm('19:00'));
 });

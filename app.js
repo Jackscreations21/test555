@@ -259,7 +259,7 @@
     var also = $('also');
     also.textContent = '';
     others.forEach(function (s) {
-      var c = el('article', 'perf perf-other');
+      var c = el('article', 'perf perf-other show-' + ShowsCore.color(s));
       c.appendChild(el('h3', null, s.title));
       c.appendChild(el('p', 'curtain-line', s.theater));
       c.appendChild(el('p', 'local-line', ShowsCore.words(s)));
@@ -299,8 +299,9 @@
   function calShows(date) {
     return (byDay[date] || []).map(function (x) {
       return { id: x.p.id, curtain: x.p.curtain, past: x.end <= lastNow, example: x.p.example === true };
-    }).concat(ShowsCore.on(others, date).map(function (p) {
-      return { id: p.id, curtain: p.curtain, past: endOf(p) <= lastNow, show: p.show.title };
+    }).concat(ShowsCore.byShow(others, date).map(function (x) {
+      var last = { date: date, curtain: x.curtains[x.curtains.length - 1], show: x.show };
+      return { id: x.ids[0], curtain: x.curtains[0], times: x.curtains, past: endOf(last) <= lastNow, show: x.show.short || x.show.title, color: ShowsCore.color(x.show) };
     }));
   }
 
@@ -315,7 +316,7 @@
 
   // One performance at another theatre: when and where, without a day sheet.
   function otherCard(p, now) {
-    var s = p.show, t = startOf(p), kind = cal.kindOf(p.curtain), card = el('article', 'perf perf-other' + (endOf(p) <= now ? ' is-over' : '') + (p.id === picked ? ' is-picked' : ''));
+    var s = p.show, t = startOf(p), kind = cal.kindOf(p.curtain), card = el('article', 'perf perf-other show-' + ShowsCore.color(s) + (endOf(p) <= now ? ' is-over' : '') + (p.id === picked ? ' is-picked' : ''));
     var h = el('h3', null, s.title + ' · ' + cal.clock12(p.curtain));
     h.id = 'day-' + p.id;
     card.setAttribute('aria-labelledby', h.id);
@@ -431,8 +432,8 @@
     $('venue').textContent = S.theater;
     $('example-note').hidden = !v.good.some(function (p) { return p.example === true; });
     others.forEach(function (s) {
-      var k = el('span', 'chip chip-other');
-      k.appendChild(el('b', null, s.title));
+      var k = el('span', 'chip chip-other show-' + ShowsCore.color(s));
+      k.appendChild(el('b', null, s.short || s.title));
       k.appendChild(el('span', 'chip-word', s.theater));
       $('cal-key').insertBefore(k, $('cal-key').lastElementChild);
     });

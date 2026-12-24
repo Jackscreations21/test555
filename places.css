@@ -100,7 +100,7 @@
 .ev-more { display: block; color: var(--muted); font-size: 0.86rem; }
 .ev-floor { color: var(--muted); font-size: 0.85rem; }
 .ev-doors, .ev-last { border-left-color: var(--accent); }
-.ev-package { border-left-color: var(--eve); }
+.ev-package, .ev-group { border-left-color: var(--eve); }
 .ev-league { border-left-color: var(--ext); }
 .ev-game, .ev-session, .ev-open { border-left-color: var(--mat); }
 .ev-glow { border-left-color: var(--ext); }
@@ -176,6 +176,10 @@
 /* Birthday packages and leagues */
 .room.pack { display: block; }
 .pack .times { margin-top: 0.7rem; }
+.slot-price { font-variant-numeric: tabular-nums; }
+.slot-price.is-peak { font-weight: 700; }
+.passes { margin: 1rem 0 0; padding: 0.6rem 0.9rem; border: 1px dashed var(--muted); color: var(--ink); font-size: 0.93rem; }
+.form-total { margin: 0.3rem 0 0; font-weight: 600; }
 .league-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.1rem 1rem; margin: 0.6rem 0; padding: 0; list-style: none; font-size: 0.92rem; }
 .league-teams .is-his { font-weight: 700; color: var(--accent); }
 .legs { margin: 0 0 0.8rem; padding-left: 1.2rem; font-size: 0.93rem; }

@@ -28,6 +28,13 @@
       return all.concat(curtains(s, date).map(function (c) { return { id: s.id + '-' + date + '-' + cal.kindOf(c), show: s, date: date, curtain: c }; }));
     }, []).sort(function (a, b) { return a.curtain < b.curtain ? -1 : a.curtain > b.curtain ? 1 : 0; });
   }
+  // The same by show, for the calendar: [{ show, curtains: ["14:00", "19:30"], ids }], in the file's order.
+  function byShow(shows, date) {
+    return shows.map(function (s) { var l = on([s], date); return { show: s, curtains: l.map(function (p) { return p.curtain; }), ids: l.map(function (p) { return p.id; }) }; })
+      .filter(function (x) { return x.curtains.length; });
+  }
+  // Its place in the page's colours.
+  function color(s) { return ['green', 'purple', 'red'].indexOf(s.color) >= 0 ? s.color : 'green'; }
   // When it plays, in words.
   function words(s) {
     var days = (s.matinee_days || []).map(function (d) { return cal.DAY_LONG[d]; });
@@ -35,7 +42,7 @@
       (s.matinee && days.length ? ', and at ' + cal.clock12(s.matinee) + ' too on ' + days.join(' and ') + ' (only the evening on the opening day)' : '') + '.';
   }
 
-  var api = { readShows: readShows, curtains: curtains, on: on, words: words };
+  var api = { readShows: readShows, curtains: curtains, on: on, byShow: byShow, color: color, words: words };
   if (node) module.exports = api;
   else root.ShowsCore = api;
 })(this);

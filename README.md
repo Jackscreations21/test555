@@ -9,9 +9,10 @@
 
 The online schedule for **The Understudy** at the Van Wezel Performing Arts Hall (the virtual one, in the theater game).
 
-The calendar also shows **Beetlejuice** at Carol Morsani Hall, in green. It plays by a rule, not a list of dates: from Saturday 2 January 2027 every
-evening at 7:30 pm, and at 2:00 pm too on Saturdays and Sundays after that first day. The rule is in `other-shows.json`; the game has its own copy in `midtown.html`,
-so change both. The showtime editor changes only The Understudy.
+The calendar also shows what plays at the other theatres, each in its own colour: **Hamilton** (from Friday 1 January 2027, 8:00 pm, weekend matinees 2:30 pm),
+**Beetlejuice** (from Saturday 2 January, 7:30 pm and 2:00 pm) and **The Heist at Pemberton's** (from Sunday 17 January, 7:00 pm and 1:00 pm). They play by a rule, not
+a list of dates: every evening, with matinees on Saturdays and Sundays after the opening day. The rules are in `other-shows.json`; the game has its own copy in
+`midtown.html`, so change both (`node test/shows.test.js <path to midtown_theater_gms>` says if they differ). The showtime editor changes only The Understudy.
 
 **The page:** https://jackscreations21.github.io/test555/theatres.html
 
@@ -31,8 +32,8 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
 | `trapdoor.html`, `trapdoor.js` | The Trapdoor's calendar and booking page. |
-| `extras-core.js` | The birthday packages and the leagues, worked out by the game's own modules, fetched from its site. |
-| `other-shows.json`, `shows-core.js` | What plays at the other theatres (Beetlejuice), drawn on the theatres' calendar. |
+| `extras-core.js` | The birthday packages, the company bookings and the leagues, worked out by the game's own modules, fetched from its site. |
+| `other-shows.json`, `shows-core.js` | What plays at the other theatres (Hamilton, Beetlejuice, The Heist), drawn on the theatres' calendar. |
 | `trapdoor-core.js`, `escape-core.js`, `day-core.js` | Its rules: opening hours and date, extended days, kart days, lanes, matches, tee times and party rooms; the escape rooms; everything in a day. |
 | `game-files.js`, `front.js` | Fetching the game's files; the "Opening soon" on the front page's card. |
 | `escape.html` | The old address: goes to `trapdoor.html#escape`. |
@@ -199,6 +200,12 @@ The axe lanes (1 to 6) are for grown-ups only, so the form asks; the darts lanes
 **Birthdays** has the packages: two things to do with a party room between them, at one price. Pick a start and the form shows every part with
 its times. A package keeps its lanes, match and room, so they cannot be booked twice.
 
+**Companies** books fifteen to thirty people on a weekday, one booking a day: the form shows the lanes that many need and the price with its least sum.
+
+**Prices** are what visitors pay, from the game's `assets/money/rates.json`: escape rooms and bowling show each time's own price, since they cost more at
+busy times. Your own bookings are free in the game. The wristbands (The Double, The Triple) are only shown: the game sells them at its ticket desk, and
+a booking has no place for one.
+
 **Leagues** shows the bowling league (Tuesdays) and the kart league (the first day of the week the track is open), their next nights and teams.
 Type a name to enter, change it, or leave; it is the same entry as at the boards in the game, where the table is. League nights are marked on the
 calendar, and the lanes and heats a league has cannot be booked.
@@ -231,7 +238,7 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
 | `midtown.trapdoor.kartLayouts` | this page | `{"YYYY-MM-DD": "A", "B" or "C", …}`, only the days he changed, in order, at most 400 |
 | `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
-| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts", "axe", "climb", "vr" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) and climbing; axes and darts are both `axe`, 0 to 5 the axe lanes and 6 to 11 the darts. A birthday package is `{"id", "kind": "package", "package": "strike", "date", "start", "players", "team", "room": 0 or 1}` |
+| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts", "axe", "climb", "vr" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) and climbing; axes and darts are both `axe`, 0 to 5 the axe lanes and 6 to 11 the darts. A birthday package is `{"id", "kind": "package", "package": "strike", "date", "start", "players", "team", "room": 0 or 1}`, a company booking `{"id", "kind": "group", "group": "lanes", "date", "start", "players", "team"}` |
 | `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
 
 ## If the page looks out of date

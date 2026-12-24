@@ -81,7 +81,7 @@
       <section class="mine" aria-labelledby="mine-title">
         <h2 id="mine-title" class="cal-detail-title">My bookings</h2>
         <div id="mine"></div>
-        <p class="hint small">Your bookings are kept on this device, ready for you in the game.</p>
+        <p class="hint small">Your bookings are kept on this device, ready for you in the game. The prices are what visitors pay: it is your building, so yours are free.</p>
         <a class="btn plain small mine-game" href="https://jackscreations21.github.io/midtown_theater_gms/midtown.html">Open the game</a>
       </section>
     </div>
@@ -110,6 +110,7 @@
         <div id="track" class="track" hidden></div>
         <p id="day-note" class="notice" hidden></p>
         <div id="panel-body"></div>
+        <p id="passes" class="passes" hidden></p>
       </div>
     </section>
     <p class="sr-only" id="say" role="status" aria-live="polite"></p>
@@ -142,6 +143,7 @@
         <label class="field-label" for="f-team">Team name <span class="hint small">(optional)</span></label>
         <input id="f-team" type="text" maxlength="40" autocomplete="off">
       </div>
+      <p id="form-total" class="form-total"></p>
       <p id="form-warn" class="notice" hidden></p>
     </div>
     <p class="err" id="f-err" role="alert"></p>

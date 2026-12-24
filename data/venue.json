@@ -230,7 +230,7 @@
    }
   },
   "vr": {
-   "ready": false,
+   "ready": true,
    "name": "Virtual reality",
    "sign": "ELSEWHERE",
    "floor": "f1",
@@ -318,6 +318,12 @@
     "unit": "room",
     "units": 10,
     "note": "assets/escape-rooms/schedule.json"
+   },
+   "price": {
+    "each": 45,
+    "peak": 49,
+    "peakWhen": "Fridays from 5:00 pm, weekends and holiday weeks",
+    "note": "a head; the books read assets/money/rates.json, the same two figures"
    }
   }
  },
@@ -518,5 +524,70 @@
     }
    ]
   }
+ },
+ "groups": {
+  "note": "group and company bookings, weekdays only (assets/trapdoor/extras/groups.js): one price a head with a platter from the cafe and a host, a least sum for the evening",
+  "min": 15,
+  "max": 30,
+  "options": [
+   {
+    "id": "lanes",
+    "name": "Company bowling",
+    "kinds": [
+     "bowling"
+    ],
+    "each": 45,
+    "least": 800,
+    "what": "An hour on the lanes"
+   },
+   {
+    "id": "bullseye",
+    "name": "Axes, supper and darts",
+    "kinds": [
+     "axe"
+    ],
+    "each": 49,
+    "least": 900,
+    "what": "Half an hour of axes, something to eat, half an hour of darts"
+   },
+   {
+    "id": "blackout",
+    "name": "Blackout takeover",
+    "kinds": [
+     "lasertag"
+    ],
+    "each": 36,
+    "least": 650,
+    "what": "Two laser tag matches of your own"
+   },
+   {
+    "id": "both",
+    "name": "Bowl and Blackout",
+    "kinds": [
+     "bowling",
+     "lasertag"
+    ],
+    "each": 62,
+    "least": 1100,
+    "what": "An hour on the lanes, then laser tag"
+   }
+  ]
+ },
+ "passes": {
+  "note": "combo wristbands: two or three attractions bought together at the ticket desk, so much off all of them",
+  "options": [
+   {
+    "id": "two",
+    "name": "The Double",
+    "n": 2,
+    "off": 10
+   },
+   {
+    "id": "three",
+    "name": "The Triple",
+    "n": 3,
+    "off": 15
+   }
+  ]
  }
 }
