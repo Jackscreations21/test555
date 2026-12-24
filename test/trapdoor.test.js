@@ -201,6 +201,9 @@ test('the karts run at weekends, in holiday weeks and on the days he marks, and 
   function runs(d, k) { return trap.dayOf(H, d, [], k || []).karts; }
   eq([runs('2027-01-09'), runs('2027-01-10'), runs('2026-12-23'), runs('2027-01-01'), runs(KDAY), runs(KDAY, [KDAY])], [true, true, true, true, false, true]);
 });
+test('a heat that ends part of the way through a minute is shown to the minute', function () {
+  assert.strictEqual(item('karts').rule.play, VENUE.attractions.karts.book.heatMinutes); assert.strictEqual(trap.clock(495 + 10.3), '8:25 am'); assert.strictEqual(trap.clock(719.8), '12:00 pm');
+});
 test('extended hours do not start the karts, and a kart day keeps its hours', function () {
   var x = trap.dayOf(H, KDAY, [KDAY], []), k = trap.dayOf(H, KDAY, [], [KDAY]);
   eq([x.kind, x.karts], ['extended', false]); eq([k.kind, k.open, k.close, k.karts], ['weekday', 600, 1200, true]);
@@ -277,7 +280,8 @@ test('the saved choices: only real days and layouts; damaged is empty; undo rest
 });
 test('the layouts\' names come from the game, or plain letters', function () {
   eq(trap.readLayoutNames({}).C, { name: 'Layout C (the big track)', big: true }); eq(trap.readLayoutNames(null).A, { name: 'Layout A', big: false });
-  eq(trap.readLayoutNames({ layouts: [{ id: 'B', name: 'The Long Way Back', length: 300, underground: false }] }).B.name, 'Layout B, The Long Way Back');
+  eq(trap.readLayoutNames({ layouts: { list: [{ id: 'B', name: 'The Long Way Back', length: 186, underground: false }] } }).B.name, 'Layout B, The Long Way Back');
+  assert.strictEqual(trap.readLayoutNames(data('site.json')).C.name, 'Layout C, The Underground Run (the big track)');
 });
 
 /* ---------- not open yet ---------- */
@@ -377,7 +381,6 @@ if (GAME) {
   });
   test('GAME: the track is the game\'s on every day of three years, with his kart days and his choices', async function () {
     var M = await load('trapdoor/karts/rule.js'), R = M.makeRule((await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')));
-    if (!R.layoutOn) { console.log('     (this checkout has no layoutOn yet: not compared)'); return; }
     assert.strictEqual(M.LAYOUT_KEY, trap.LAYOUT_KEY);
     var own = { '2027-01-09': 'B', '2027-01-10': 'A' };
     eq(M.parseLayouts(JSON.stringify(own)), trap.readLayouts(JSON.stringify(own)));
@@ -392,6 +395,7 @@ if (GAME) {
     var h = json('trapdoor/hours.json'), v = json('trapdoor/venue.json');
     Object.keys(HOURS).forEach(function (k) { eq(HOURS[k], h[k], k); });
     Object.keys(VENUE.attractions).forEach(function (k) { eq(VENUE.attractions[k].book, v.attractions[k].book, k); eq(VENUE.attractions[k].ready, v.attractions[k].ready, k); });
+    eq(data('site.json').layouts.list, json('trapdoor/karts/site.json').layouts.list);
     eq(VENUE.opens, v.opens); eq(VENUE.attractions.karts.routines, v.attractions.karts.routines); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
   });
 }

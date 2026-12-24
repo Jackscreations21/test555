@@ -97,7 +97,7 @@
 .ev-doors, .ev-last { border-left-color: var(--accent); }
 .ev-game, .ev-session, .ev-open { border-left-color: var(--mat); }
 .ev-glow { border-left-color: var(--ext); }
-.ev-race, .ev-garage { border-left-color: var(--add); }
+.ev-race, .ev-garage, .ev-change { border-left-color: var(--add); }
 .ev-mine { background: var(--eve); border-left-color: var(--eve); color: var(--accent-ink); }
 .ev-mine .ev-more, .ev-mine .ev-floor { color: inherit; }
 .ev.is-done:not(.ev-mine) .ev-time, .ev.is-done:not(.ev-mine) .ev-name { color: var(--done); }

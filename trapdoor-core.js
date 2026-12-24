@@ -180,9 +180,9 @@
     Object.keys(choices).concat(Object.keys(was)).sort().forEach(function (d) { var l = d in was ? was[d] : choices[d]; if (l) out[d] = l; });
     return out;
   }
-  // site.json's layouts ({ id, name, length, underground }) → what to call each: { A: { name, big }, … }
+  // site.json's layouts.list ({ id, name, length, underground }) → what to call each: { A: { name, big }, … }
   function readLayoutNames(file) {
-    var out = {}, list = isObj(file) && Array.isArray(file.layouts) ? file.layouts.filter(isObj) : [];
+    var out = {}, all = isObj(file) && isObj(file.layouts) ? file.layouts.list : null, list = Array.isArray(all) ? all.filter(isObj) : [];
     LAYOUTS.forEach(function (id) {
       var l = list.filter(function (x) { return x.id === id; })[0] || {}, big = typeof l.underground === 'boolean' ? l.underground : id === 'C';
       out[id] = { name: 'Layout ' + id + (l.name ? ', ' + l.name : '') + (big ? ' (the big track)' : ''), big: big };
@@ -199,7 +199,7 @@
   function isOpen(opens, date) { return opens === undefined || (opens !== null && date >= opens); }
   // "Opening soon", or "Opens Sat 6 Mar" (long: the whole date) once there is one.
   function opensWords(opens, long) { return opens ? 'Opens ' + cal.dayLabel(opens, { long: long }) : 'Opening soon'; }
-  function clock(min) { return cal.clock12(toTime(min % 1440)); }
+  function clock(min) { return cal.clock12(toTime(Math.round(min) % 1440)); }   // (a kart heat ends part of the way through a minute)
   function hoursWords(q) { return clock(q.open) + ' to ' + clock(q.close); }
 
   /* ---------- the extended days ---------- */
@@ -272,7 +272,7 @@
     return {
       unit: typeof b.unit === 'string' ? b.unit : '', units: whole(b.units, 0, 0), stagger: whole(b.staggerUnits, 1, 1),
       min: min, max: Math.max(min, whole(b.maxParty, 1, min)), need: whole(b.minPlayers, 1, 0),
-      every: whole(b.everyMinutes, 1, slot), slot: slot, play: kind === 'lasertag' ? whole(b.playMinutes, 1, slot) + 1 : kind === 'karts' ? whole(b.heatMinutes, 1, slot) : round || slot,
+      every: whole(b.everyMinutes, 1, slot), slot: slot, play: kind === 'lasertag' ? whole(b.playMinutes, 1, slot) + 1 : kind === 'karts' ? (b.heatMinutes > 0 && isFinite(b.heatMinutes) ? +b.heatMinutes : slot) : round || slot,
       tidy: kind === 'lasertag' || kind === 'minigolf' ? whole(b.leaveAfter, 0, 0) : 0,
       first: whole(b.firstAfterOpen, 0, 0), last: whole(b.lastBeforeClose, 0, null),
       pattern: Array.isArray(b.pattern) && b.pattern.length ? b.pattern : null,

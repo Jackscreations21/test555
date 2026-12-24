@@ -1,6 +1,5 @@
 {
  "layouts": {
-  "note": "THE THREE LAYOUTS. A and B are the small track (the courtyard), C the big one (out through the garage's drive-through, down a ramp, round a hall under the courtyard and the lane, up again).",
   "list": [
    {
     "id": "A",
@@ -20,19 +19,6 @@
     "length": 327,
     "underground": true
    }
-  ],
-  "rule": "One layout a day. Every Saturday: C. Sundays turn about, counted in weeks from 27 December 2026, which is a C Sunday: 27 December C, 3 January small, 10 January C, and so on. A small Sunday, and every other day the track is open (the other days of a holiday week, days he marks), has A or B, turn about each time such a day comes round, A on the first; the count starts on Monday 21 December 2026 (A), so 22 December is B.",
-  "choice": {
-   "key": "midtown.trapdoor.kartLayouts",
-   "shape": "a JSON object { 'YYYY-MM-DD': 'A' | 'B' | 'C' } in localStorage, written by the website's calendar and by the game; read as untrusted text (only real days and those three letters, at most 400). It comes before the rule.",
-   "asScheduled": "leave the day out"
-  },
-  "changedWhileOpen": {
-   "key": "midtown.trapdoor.kartRigs",
-   "shape": "[{ day, at, from, to }], today's only, written by the game alone: when he asked. The website need not touch it",
-   "when": "the crew change it over in the next open-track quarter hour with room for it (every fourth session), because six to eight minutes of work does not fit between two heats; the board, the gate and the schedule say so at once"
-  },
-  "code": "rule.js: makeRule(H).layoutOn(day, marks) the rule alone, pure → 'A' | 'B' | 'C' | null (shut); .layoutOf(day, marks[, choices]) with his choice first; .overrides(); .lines() names each heat's layout and lists every changeover (kind 'change'); parseLayouts(text)",
-  "module": "module.layout(day) → id or null; module.setLayout(day, id | null) → true when done; module.layouts → [{ id, name, length, underground }]; module.panel.open() the dropdown panel; module.fly(id) a camera lap; module.rig() → { layout, plan } what is on the ground"
+  ]
  }
 }

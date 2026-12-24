@@ -10,7 +10,8 @@
    An entry: { start, end (or null), floor, what, kind, series, more, power, guess, soon, mine }
      start, end   minutes after midnight; past 1440 is after midnight
      floor        a level of venue.json, or 'all' for the whole building
-     kind         staff, doors, open, game, reset, session, race, garage, glow, clean, last, night, mine
+     kind         staff, doors, open, game, reset, session, race, garage, glow, clean, last, night,
+                  change (the kart crew change the track over), mine
      room         the escape room's number
      series       entries with the same one are shown as one row that opens: { key, name, about? }
      power        'gas' or 'electric' (the karts)
@@ -40,8 +41,9 @@
   }
 
   /* The game's entry → ours (one, or one for each start of a rule).
-     { start: 'HH:MM', end?, nextDay?, endNextDay?, floor, what, kind, room?, every?, last?, count? } */
-  var KIND = { escape: 'game', bowling: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors', change: 'garage' };
+     { start: 'HH:MM', end?, nextDay?, endNextDay?, floor, what, kind, room?, every?, last?, count?, kart?, layout? }
+     Its kart heats come one by one, with their layout, so its rule for them is left out. */
+  var KIND = { escape: 'game', bowling: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors', heat: 'race' };
   function fromGame(e, w) {
     function min(t, next) { return t ? esc.toMin(t) + (next ? 1440 : 0) : null; }
     var start = min(e.start, e.nextDay), end = min(e.end, e.nextDay || e.endNextDay), kind = KIND[e.kind] || e.kind, colon = e.what.indexOf(':');
@@ -52,8 +54,12 @@
       one.room = e.room; one.what = kind === 'reset' ? 'Reset' : 'Game';
       one.series = { key: 'room ' + e.room, name: colon > 0 ? e.what.slice(0, colon) : 'Room ' + e.room };
     }
+    if (e.kind === 'heat') {
+      var k = w.items.filter(function (i) { return i.kind === 'karts'; })[0], ids = w.game.reduce(function (a, x) { return x.kind === 'heat' && a.indexOf(x.layout) < 0 ? a.concat(x.layout) : a; }, []);
+      return [race(k, start, end, e.kart, ids.length > 1 ? 'Layouts ' + ids.join(', then ') : w.track, ids.length > 1 ? 'layout ' + e.layout : '')];
+    }
     if (!e.every || !it) return [one];
-    if (e.kind === 'karts') return races(it, w.day, w.track);
+    if (e.kind === 'karts') return w.game.some(function (x) { return x.kind === 'heat'; }) ? [] : races(it, w.day, w.track);
     var last = min(e.last), play = end - last;
     for (var m = start; m <= last; m += e.every) out.push({ start: m, end: m + play, floor: e.floor, what: it.name, kind: 'session', series: { key: e.kind, name: it.name, about: colon > 0 ? e.what.slice(colon + 1).trim() : '' } });
     return out;
@@ -129,11 +135,13 @@
   }
   // The karts' sessions on a day: gas, electric, or open track.
   function races(k, q, track) {
-    return trap.startsFor(k.rule, q).map(function (s) {
-      var t = trap.typeAt(k.rule, q, s), m = esc.toMin(s), power = t === 'gas' || t === 'electric' ? t : '';
-      return { start: m, end: m + k.rule.play, floor: k.floor, what: power ? trap.typeName(t) + ' karts' : t === 'open' ? 'Open track, time trials' : 'Race', kind: 'race',
-        power: power, series: { key: 'karts', name: k.name, about: track || '' }, soon: !k.ready };
-    });
+    return trap.startsFor(k.rule, q).map(function (s) { var m = esc.toMin(s); return race(k, m, Math.round(m + k.rule.play), trap.typeAt(k.rule, q, s), track, ''); });
+  }
+  // One of them. track: the day's layout in words, for the row; more: this one's own, on a day with more than one.
+  function race(k, start, end, type, track, more) {
+    var power = type === 'gas' || type === 'electric' ? type : '';
+    return { start: start, end: end, floor: k.floor, what: power ? trap.typeName(type) + ' karts' : type === 'open' ? 'Open track, time trials' : 'Race', kind: 'race',
+      power: power, more: more, series: { key: 'karts', name: k.name, about: track || '' }, soon: !k.ready };
   }
 
   /* Entries → rows in order. A row is { start, end, entries: [one] } or, for a series of more than one,

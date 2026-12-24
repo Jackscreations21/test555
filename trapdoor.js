@@ -337,7 +337,7 @@
     if (click) {
       n.type = 'button';
       n.dataset.slot = w.key;
-      n.setAttribute('aria-label', w.name + ', ' + cal.clock12(s.start) + ', ' + w.minutes + ' minutes, ' + word + (w.mine && w.unit ? ', ' + w.unit : ''));
+      n.setAttribute('aria-label', w.name + ', ' + cal.clock12(s.start) + ', ' + Math.round(w.minutes) + ' minutes, ' + word + (w.mine && w.unit ? ', ' + w.unit : ''));
       n.addEventListener('click', w.open);
     }
     return n;
@@ -509,7 +509,7 @@
   var GAME_DAY = '/midtown_theater_gms/assets/trapdoor/schedule.js', gameDay = null, files = null;
   function gameList(date) {
     if (!gameDay) return null;
-    try { var a = gameDay(date, files, { extended: extended, kartDays: kartDays, preview: true }); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; }
+    try { var a = gameDay(date, files, { extended: extended, kartDays: kartDays, kartLayouts: choices, preview: true }); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; }
   }
   function daySchedule(date, day) {
     return dayCore.scheduleFor({

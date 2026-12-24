@@ -16,6 +16,7 @@ function test(name, fn) {
 function data(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', name), 'utf8')); }
 
 var H = trap.readHours(data('hours.json')), VENUE = data('venue.json'), ITEMS = trap.readVenue(VENUE);
+var SHUT = JSON.parse(JSON.stringify(VENUE)); SHUT.attractions.karts.ready = false; SHUT = trap.readVenue(SHUT);   // the karts not open in the game yet
 function world(date, o) {
   var T = esc.timetable(data('schedule.json')), kartDays = (o && o.kartDays) || [], ext = (o && o.extended) || [];
   T.hours = function (d) { return trap.dayOf(H, d, ext, kartDays); };
@@ -77,11 +78,22 @@ test('rows: a series is one row with its step, first and last', function () {
   eq([r.every, r.count, r.entries.length], [75, 8, 16]);
   rows.forEach(function (x, i) { if (i) assert.ok(rows[i - 1].start <= x.start); });
 });
-test('the karts\' sessions carry the day\'s track; the game\'s changeover is a garage row; no kart crew on a day they are shut', function () {
-  var list = day.scheduleFor(world(WEEKEND, { track: 'Layout C, The Underground Run (the big track)', game: [{ start: '07:33', end: '07:43', floor: 'yard', what: 'The track is changed over to layout C', kind: 'change' }] }));
-  assert.strictEqual(list[0].kind, 'garage');
+test('the karts\' sessions carry the day\'s track; the game\'s changeover is a row; no kart crew on a day they are shut', function () {
+  var list = day.scheduleFor(world(WEEKEND, { track: 'Layout C, The Underground Run (the big track)', items: SHUT, game: [{ start: '07:33', end: '07:43', floor: 'yard', what: 'The track is changed over to layout C', kind: 'change' }] }));
+  assert.ok(list.some(function (e) { return e.kind === 'change' && e.start === hm('07:33'); }));
   assert.ok(list.filter(function (e) { return e.kind === 'race'; }).every(function (e) { return /^Layout C,/.test(e.series.about); }));
   assert.ok(!day.scheduleFor(world(WEEKDAY)).some(function (e) { return e.floor === 'yard'; }));
+});
+test('the game\'s own heats: one go-kart row, its rule not doubled; a day with two layouts says so', function () {
+  function heat(start, kart, layout) { return { start: start, end: start.slice(0, 3) + '59', floor: 'yard', what: 'x', kind: 'heat', kart: kart, layout: layout }; }
+  function rows(layout) {
+    return day.rowsOf(day.scheduleFor(world(WEEKEND, { track: 'Layout C', game: [{ start: '08:15', end: '22:40', floor: 'yard', what: 'B: x', kind: 'karts', every: 15, last: '22:30', count: 58 },
+      heat('08:15', 'gas', 'C'), heat('08:30', 'electric', 'C'), heat('08:45', 'gas', layout), heat('09:00', 'open', layout)] })));
+  }
+  var one = rows('C'), two = rows('A');
+  assert.strictEqual(one.length, 1); eq([one[0].name, one[0].count, one[0].about], ['Go-karts', 4, 'Layout C']);
+  eq(one[0].entries.map(function (e) { return e.power; }), ['gas', 'electric', 'gas', '']);
+  assert.strictEqual(two[0].about, 'Layouts C, then A'); assert.strictEqual(two[0].entries[3].more, 'layout A');
 });
 test('his bookings stand in their place', function () {
   var list = day.scheduleFor(world(WEEKDAY, { bookings: [{ start: hm('15:00'), minutes: 60, floor: 'f4', title: 'Bowling', words: 'Lane 3' }] }));
@@ -104,14 +116,14 @@ test('the game\'s own list is used when there is one: its rules opened up, its e
   assert.strictEqual(list[list.length - 1].start, 1560);
   assert.ok(!row('Laser tag'));   // open in the game, so only the game's list says
   assert.ok(!list.some(function (e) { return e.what === 'The first staff arrive'; }));
-  var karts = day.scheduleFor(world(WEEKEND, { game: game })).filter(function (e) { return e.floor === 'yard'; });
+  var karts = day.scheduleFor(world(WEEKEND, { game: game, items: SHUT })).filter(function (e) { return e.floor === 'yard'; });
   assert.ok(karts.length > 50 && karts.every(function (e) { return e.soon; }));   // not open in the game yet: still ours
 });
 test('now', function () {
   assert.ok(day.isNow({ start: 600, end: 660 }, 600)); assert.ok(!day.isNow({ start: 600, end: 660 }, 660)); assert.ok(!day.isNow({ start: 600, end: null }, 600));
 });
 test('what is not open yet in the game, and what is a guess, is marked', function () {
-  day.scheduleFor(world(WEEKEND)).forEach(function (e) {
+  day.scheduleFor(world(WEEKEND, { items: SHUT })).forEach(function (e) {
     if (e.kind === 'race' || e.kind === 'garage') assert.ok(e.soon);
     if (e.kind === 'last') assert.ok(e.guess);
     if (e.kind === 'game') assert.ok(!e.guess);
@@ -125,22 +137,33 @@ async function withGame() {
   function json(n) { return JSON.parse(fs.readFileSync(file(n), 'utf8')); }
   var S = await import(require('url').pathToFileURL(file('trapdoor/schedule.js')).href);
   var files = { venue: json('trapdoor/venue.json'), hours: json('trapdoor/hours.json'), roster: json('trapdoor/staff/roster.json'), escape: json('escape-rooms/schedule.json'), rooms: json('escape-rooms/rooms.json'), complex: json('escape-rooms/complex.json') };
-  function both(date, venue, kartDays) {
-    var f = Object.assign({}, files, { venue: venue }), its = trap.readVenue(venue), w = world(date, { items: its, floors: trap.readFloors(venue, its), kartDays: kartDays });
-    return { ours: day.scheduleFor(w), theirs: day.scheduleFor(Object.assign(w, { game: S.daySchedule(date, f, { extended: [], kartDays: kartDays, preview: true }) })), floors: w.floors };
+  var T = trap.readLayoutNames(json('trapdoor/karts/site.json'));
+  function both(date, venue, kartDays, choices) {
+    var lay = trap.layoutOf(H, date, kartDays, choices || {});
+    var f = Object.assign({}, files, { venue: venue }), its = trap.readVenue(venue), w = world(date, { items: its, floors: trap.readFloors(venue, its), kartDays: kartDays, track: lay ? T[lay.layout].name : '' });
+    return { ours: day.scheduleFor(w), theirs: day.scheduleFor(Object.assign(w, { game: S.daySchedule(date, f, { extended: [], kartDays: kartDays, kartLayouts: choices || {}, preview: true }) })), floors: w.floors };
   }
   function pick(list, kinds) { return list.filter(function (e) { return kinds.indexOf(e.kind) >= 0; }).map(function (e) { return [e.start, e.end, e.floor, e.series ? e.series.key : e.what, e.power || ''].join(' '); }).sort(); }
-  var ready = JSON.parse(JSON.stringify(files.venue)); ready.attractions.karts.ready = true;
+  var shut = JSON.parse(JSON.stringify(files.venue)); shut.attractions.karts.ready = false;
   test('GAME: its list and ours have the same games, resets, sessions, races and garage times', function () {
     [[WEEKDAY, []], [WEEKEND, []], ['2026-12-23', []], [WEEKDAY, [WEEKDAY]]].forEach(function (x) {
-      [files.venue, ready].forEach(function (v) {
+      [files.venue, shut].forEach(function (v) {
         var b = both(x[0], v, x[1]);
         ['game', 'reset', 'session', 'race', 'garage'].forEach(function (k) { eq(pick(b.theirs, [k]), pick(b.ours, [k]), x[0] + ' ' + k); });
       });
     });
   });
+  test('GAME: every heat is on the track the page says, his choice too, and the crew change over when the day before had another', function () {
+    [['2027-01-09', [], {}, 'C', 1], ['2027-01-10', [], {}, 'C', 0], ['2027-01-16', [], {}, 'C', 0], ['2027-01-17', [], {}, 'B', 1], ['2027-01-10', [], { '2027-01-10': 'A' }, 'A', 1], [WEEKDAY, [WEEKDAY], {}, 'B', 1]].forEach(function (x) {
+      var b = both(x[0], files.venue, x[1], x[2]), row = day.rowsOf(b.theirs).filter(function (r) { return r.name === 'Go-karts'; });
+      assert.strictEqual(trap.layoutOf(H, x[0], x[1], x[2]).layout, x[3], x[0]);
+      assert.strictEqual(row.length, 1); assert.strictEqual(row[0].about, T[x[3]].name);
+      var c = b.theirs.filter(function (e) { return e.kind === 'change'; });
+      assert.strictEqual(c.length, x[4], x[0] + ' ' + JSON.stringify(c)); c.forEach(function (e) { assert.ok(e.what.indexOf('layout ' + x[3]) > 0 && e.start < trap.dayOf(H, x[0], [], []).open); });
+    });
+  });
   test('GAME: every entry of its list lands in order, on a floor the page shows, with nothing left unopened', function () {
-    var b = both(WEEKEND, ready, []), known = b.floors.map(function (f) { return f.id; }).concat('all');
+    var b = both(WEEKEND, files.venue, []), known = b.floors.map(function (f) { return f.id; }).concat('all');
     assert.ok(b.theirs.length > 200);
     b.theirs.forEach(function (e, i) {
       assert.ok(known.indexOf(e.floor) >= 0 && (e.end === null || e.end >= e.start) && Number.isInteger(Math.round(e.start)), e.what);
