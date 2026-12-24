@@ -136,6 +136,10 @@ test('the game\'s birthday packages are a row each with every start; a league ni
   var p = rows.filter(function (r) { return r.name === 'Birthday package Strike and Tag'; })[0];
   eq([p.count, p.about, p.last], [2, 'An hour on two lanes', hm('16:00')]); eq(rows.filter(function (r) { return r.entries[0].kind === 'league'; })[0].start, hm('19:00'));
 });
+test('a company before the doors: the early staff, then a private party until they open', function () {
+  var list = day.scheduleFor(world(WEEKDAY, { evening: true, early: { start: 730, end: 960, team: 685, what: 'Bowling' } }));
+  assert.strictEqual(first(list, 'The early staff come in for your company'), 685); assert.strictEqual(first(list, 'Private party until 4:00 pm'), 730); assert.strictEqual(list[0].start, 685);
+});
 test('now', function () {
   assert.ok(day.isNow({ start: 600, end: 660 }, 600)); assert.ok(!day.isNow({ start: 600, end: 660 }, 660)); assert.ok(!day.isNow({ start: 600, end: null }, 600));
 });

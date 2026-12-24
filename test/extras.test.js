@@ -79,12 +79,14 @@ function run(E, V, HF, M) {
     eq(E.starts(p, SAT, none, [mine], play).filter(function (e) { return e.start === x.start; })[0].rooms, []);
   });
 
+  // the first start a company can have on an evening-only weekday: half an hour after groups.earliest
+  function venue0() { return V.groups.earliest + 30; }
   test('company bookings: weekdays only, inside the hours, every start one the game takes, for 15 and for 30', function () {
     var n = 0;
     E.companies.options.forEach(function (g) {
       [SAT, '2026-12-23'].forEach(function (d) { eq(E.groupStarts(g, d, none, [], play), []); });
       eq(E.groupStarts(g, WED, { extended: [WED], kartDays: [], leagues: '' }, [], play), []);
-      [[WED, none, 960, 1260], [WED, { extended: [WED + ' full'], kartDays: [], leagues: '' }, 600, 1200]].forEach(function (d) {
+      [[WED, none, venue0(), 1260], [WED, { extended: [WED + ' full'], kartDays: [], leagues: '' }, 600, 1200]].forEach(function (d) {
         [15, 30].forEach(function (size) {
           var l = E.groupStarts(g, d[0], d[1], [], play, size); assert.ok(l.length, g.id);
           l.forEach(function (x) { n++; assert.ok(x.free && esc.toMin(x.start) >= d[2] && x.end <= d[3]); assert.ok(E.taken([{ id: 'x', kind: 'group', group: g.id, date: d[0], start: x.start, players: size, team: '' }], d[0], d[1]).length); });
@@ -103,12 +105,35 @@ function run(E, V, HF, M) {
     var both = E.groupStarts(E.groupOf('both'), WED, none, [b], play); assert.ok(both.length && both.every(function (e) { return !e.free; }));
   });
   test('a company keeps its lanes from everything else, and keeps off his own', function () {
-    var g = E.groupOf('lanes'), x = E.groupStarts(g, WED, none, [], play)[0], b = E.bookGroup(g, WED, x.start, 30, '', now('2027-01-12', '09:00'), none, [], play, win).booking;
+    var g = E.groupOf('lanes'), x = E.groupStarts(g, WED, none, [], play).filter(function (e) { return e.start === '17:00'; })[0], b = E.bookGroup(g, WED, x.start, 30, '', now('2027-01-12', '09:00'), none, [], play, win).booking;
     var day = trap.dayOf(H, WED, [], []), it = ITEMS.filter(function (i) { return i.kind === 'bowling'; })[0]; day.holds = E.holds(WED, none, [b]);
     var s = trap.slotsFor(it, day, WED, now(WED, '00:00'), [], win).filter(function (e) { return e.start === x.start; })[0]; eq([s.free, s.kept], [[], true]);
     var lane = { id: 'l', kind: 'bowling', unit: E.taken([b], WED, none)[0].unit, date: WED, start: x.start, players: 2, team: '' };
-    assert.strictEqual(E.groupStarts(g, WED, none, [lane], play)[0].free, false);
+    assert.strictEqual(E.groupStarts(g, WED, none, [lane], play).filter(function (e) { return e.start === x.start; })[0].free, false);
     var w = E.groupWords(E.groupStarts(E.groupOf('bullseye'), WED, none, [], play)[0]); eq(w.map(function (l) { return l.what.split(',')[0]; }), ['Axe', 'Darts']);
+  });
+  test('a company can start from 12:30 pm on a weekday, marked early and $300 dearer, and the game takes it', function () {
+    ['lanes', 'bullseye', 'blackout', 'both'].forEach(function (id) {
+      var l = E.groupStarts(E.groupOf(id), WED, none, [], play); assert.strictEqual(l[0].start, '12:30', id);
+      l.forEach(function (x) { assert.strictEqual(x.early, esc.toMin(x.start) < 960, id + x.start); });
+    });
+    var g = E.groupOf('lanes'), b = E.bookGroup(g, WED, '12:30', 20, '', now('2027-01-12', '09:00'), none, [], play, win).booking;
+    assert.ok(E.taken([b], WED, none).length > 0); eq(E.groupPrice(g, true), { each: 45, flat: 0, least: 800, fee: V.groups.earlyFee }); assert.strictEqual(E.groupPrice(g, false).fee, 0);
+    assert.ok(!E.groupStarts(g, WED, { extended: [WED + ' full'], kartDays: [], leagues: '' }, [], play).some(function (x) { return x.early; }));   // open from 10 am: nothing is before the doors
+  });
+  test('booked for today, the starts the early team could not make are left out; for another day none are', function () {
+    var g = E.groupOf('lanes');
+    function first(n) { var x = E.groupStarts(g, WED, none, [], play, undefined, n)[0]; return x.start; }
+    eq([first(), first(now('2027-01-12', '23:00')), first(now(WED, '08:00'))], ['12:30', '12:30', '12:30']);
+    assert.ok(esc.toMin(first(now(WED, '12:00'))) > 750); assert.strictEqual(first(now(WED, '15:30')), '16:30');
+    eq([now(WED, '11:30'), now(WED, '12:00'), now(WED, '14:00')].map(function (n) { return E.groupStarts(g, WED, none, [], play, undefined, n).map(function (x) { return esc.toMin(x.start); }); }),
+      [11.5, 12, 14].map(function (h) { return M.groups.groupStarts(g, V, M.hours.makeHours(HF).day(WED, new Set()), V.groups.min, { now: h * 3600 + 59 }); }));
+    var late = first(now(WED, '12:30')); assert.ok(/not on offer/.test(E.bookGroup(g, WED, '13:00', 20, '', now(WED, '12:30'), none, [], play, { bookAheadDays: 2, bookCutoffMin: 0 }).problem), late);
+  });
+  test('an early company is a private party until the doors open, its team in three quarters of an hour before', function () {
+    var g = E.groupOf('lanes'), b = E.bookGroup(g, WED, '13:00', 20, '', now('2027-01-12', '09:00'), none, [], play, win).booking, p = E.earlyParty(WED, none, [b]);
+    eq([p.end, p.what, p.team], [960, 'Bowling', p.start - 45]); assert.ok(p.start < 780 && p.start >= 750);
+    eq(E.earlyParty(WED, none, [Object.assign({}, b, { start: '17:00' })]), null); eq(E.earlyParty(WED, none, []), null);
   });
   test('on a league night the lanes the league has are not sold to a company', function () {
     E.groupStarts(E.groupOf('lanes'), TUE, none, [], play, 30).forEach(function (x) { var a = esc.toMin(x.start); assert.strictEqual(x.free, a + 60 <= 1140 || a >= 1230, x.start); });

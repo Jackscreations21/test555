@@ -32,9 +32,14 @@
     if (!isObj(file)) return null;
     var wd = span(file.weekday), we = span(file.weekend);
     if (!wd || !we) return null;
-    var x = isObj(file.extended) ? file.extended : {};
+    var x = isObj(file.extended) ? file.extended : {}, own = {};
+    // a day of the week with hours of its own on ordinary weeks (Fridays run later); what it leaves out is the weekday's
+    if (isObj(file.weekday.days)) Object.keys(file.weekday.days).forEach(function (d) {
+      var v = file.weekday.days[d], o = isObj(v) && span({ open: v.open || file.weekday.open, close: v.close || file.weekday.close });
+      if (o) own[d] = o;
+    });
     return {
-      weekday: wd, weekend: we, full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
+      weekday: wd, own: own, weekend: we, full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
       weekendDays: Array.isArray(file.weekendDays) ? file.weekendDays : [6, 0],
       holidayWeeks: Array.isArray(file.holidayWeeks) ? file.holidayWeeks.filter(isObj) : [],
       key: typeof x.key === 'string' && x.key ? x.key : 'midtown.trapdoor.extended',
@@ -87,7 +92,7 @@
     var h = holidayOf(H, date);
     var kind = h ? 'holiday' : H.weekendDays.indexOf(cal.weekday(date)) >= 0 ? 'weekend' :
       extended.indexOf(date) >= 0 ? 'extended' : H.full && extended.indexOf(date + FULL) >= 0 ? 'full' : 'weekday';
-    var q = kind === 'weekday' ? H.weekday : kind === 'full' ? H.full : H.weekend;
+    var q = kind === 'weekday' ? H.own[cal.weekday(date)] || H.weekday : kind === 'full' ? H.full : H.weekend;
     var day = { open: q.open, close: q.close, kind: kind, holiday: h };
     if (kartDays) day.karts = kartsRun(H, date, kartDays);
     return day;
@@ -201,6 +206,11 @@
   // "Opening soon", or "Opens Sat 6 Mar" (long: the whole date) once there is one.
   function opensWords(opens, long) { return opens ? 'Opens ' + cal.dayLabel(opens, { long: long }) : 'Opening soon'; }
   function clock(min) { return cal.clock12(toTime(Math.round(min) % 1440)); }   // (a kart heat ends part of the way through a minute)
+  // An ordinary weekday's hours, with the days that have their own: "4:00 pm to 9:00 pm (Fridays 4:00 pm to 11:00 pm)".
+  function weekdayWords(H) {
+    var own = Object.keys(H.own).map(function (d) { return cal.DAY_LONG[d] + 's ' + hoursWords(H.own[d]); });
+    return hoursWords(H.weekday) + (own.length ? ' (' + own.join(', ') + ')' : '');
+  }
   function hoursWords(q) { return clock(q.open) + ' to ' + clock(q.close); }
 
   /* ---------- the extended days ---------- */
@@ -450,7 +460,7 @@
   }
 
   var api = {
-    KINDS: KINDS, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, clock: clock,
+    KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, clock: clock,
     readExtended: readExtended, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
     LAYOUT_KEY: LAYOUT_KEY, LAYOUT_MAX: LAYOUT_MAX, LAYOUTS: LAYOUTS, layoutOf: layoutOf, readLayouts: readLayouts, chooseLayout: chooseLayout,
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,

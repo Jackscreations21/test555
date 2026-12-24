@@ -527,6 +527,12 @@
  },
  "groups": {
   "note": "group and company bookings, weekdays only (assets/trapdoor/extras/groups.js): one price a head with a platter from the cafe and a host, a least sum for the evening",
+  "earliest": 720,
+  "earliestNote": "minutes after midnight: a company may have its attraction from this hour, before the doors open to everybody (never more than six hours before them: the staff's rule)",
+  "earlyFee": 300,
+  "earlyFeeNote": "for opening up early (an estimate: about what the early team is paid)",
+  "earlyShare": 0.35,
+  "earlyShareNote": "of the companies who come by themselves, how many come in the afternoon",
   "min": 15,
   "max": 30,
   "options": [
@@ -587,6 +593,132 @@
     "name": "The Triple",
     "n": 3,
     "off": 15
+   }
+  ]
+ },
+ "members": {
+  "plans": [
+   {
+    "id": "lanes",
+    "name": "Lanes",
+    "what": "an hour's bowling and shoes, any day there is a lane",
+    "price": 39,
+    "does": [
+     "bowling"
+    ],
+    "most": 70,
+    "join": 0.65,
+    "stay": 8,
+    "week": 0.8
+   },
+   {
+    "id": "walls",
+    "name": "Walls",
+    "what": "climbing whenever there is room, harness and shoes",
+    "price": 89,
+    "does": [
+     "climb"
+    ],
+    "most": 60,
+    "join": 0.6,
+    "stay": 9,
+    "week": 1.2
+   },
+   {
+    "id": "track",
+    "name": "Track",
+    "what": "a kart heat every weekend, before eleven",
+    "price": 79,
+    "does": [
+     "karts"
+    ],
+    "most": 30,
+    "join": 0.28,
+    "stay": 7,
+    "week": 0.8
+   },
+   {
+    "id": "all",
+    "name": "The Regular",
+    "what": "all three",
+    "price": 149,
+    "does": [
+     "climb",
+     "bowling",
+     "climb",
+     "karts"
+    ],
+    "most": 40,
+    "join": 0.35,
+    "stay": 9,
+    "week": 1.5
+   }
+  ]
+ },
+ "sundries": {
+  "note": "pictures, lockers and socks (assets/trapdoor/extras/sundries.js). photo: a print or a download; kiosk: the share of parties who stop at the machine by the photo wall (more with children), karts and climb: the share who buy one at the kart hut or the climbing desk. locker: a card or coin locker for the visit, shared by so many. sock: the share of people who need a pair. All the shares are estimates; no park publishes its own. Prices looked up 24 December 2026: a single picture is $16.95 at Disney's parks and $21 at Universal's, lockers $12 to $13 a day at water parks, grip socks about $5 at trampoline parks",
+  "photo": {
+   "price": 12,
+   "kiosk": 0.05,
+   "karts": 0.16,
+   "climb": 0.12
+  },
+  "locker": {
+   "price": 4,
+   "share": 3
+  },
+  "sock": {
+   "price": 5,
+   "climb": 0.22,
+   "bowling": 0.13
+  }
+ },
+ "tower": {
+  "floors": [
+   {
+    "level": 6
+   },
+   {
+    "level": 7
+   },
+   {
+    "level": 8
+   },
+   {
+    "level": 9
+   },
+   {
+    "level": 10
+   },
+   {
+    "level": 11
+   },
+   {
+    "level": 12
+   },
+   {
+    "level": 13
+   },
+   {
+    "level": 14
+   },
+   {
+    "level": 15
+   },
+   {
+    "level": 16
+   },
+   {
+    "level": 17
+   },
+   {
+    "level": 18
+   },
+   {
+    "level": 19
+   },
+   {
+    "level": 20
    }
   ]
  }

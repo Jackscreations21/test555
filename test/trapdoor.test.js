@@ -36,6 +36,14 @@ test('weekday 4 pm to 9 pm, a full one 10 am to 8 pm, weekend 8 am to 11 pm, in 
   assert.strictEqual(trap.hoursWords(WEEKEND), '8:00 am to 11:00 pm');
   assert.strictEqual(trap.dayOf(H, '2026-12-20', []).kind, 'weekend');   // the Sunday
 });
+test('Fridays run to 11 pm on ordinary weeks, and the escape games run later with them; a marked Friday keeps what he gave it', function () {
+  var F = '2027-01-08'; eq(trap.dayOf(H, F, []), { open: 960, close: 1380, kind: 'weekday', holiday: null }); assert.strictEqual(trap.hoursWords(trap.dayOf(H, F, [])), '4:00 pm to 11:00 pm');
+  eq([trap.dayOf(H, F, [F + ' full']).close, trap.dayOf(H, F, [F]).open, trap.dayOf(H, '2026-12-25', []).kind], [1200, 480, 'holiday']);
+  var t = Object.create(T); t.hours = function (d) { return trap.dayOf(H, d, []); };
+  eq(esc.startsFor(t, 1, F), ['16:00', '17:15', '18:30', '19:45', '21:00']); assert.strictEqual(esc.startsFor(t, 2, F).pop(), '21:15'); assert.strictEqual(esc.startsFor(t, 5, F).pop(), '22:00'); assert.strictEqual(esc.startsFor(t, 5, '2027-01-07').pop(), '19:30');
+  assert.strictEqual(trap.weekdayWords(H), '4:00 pm to 9:00 pm (Fridays 4:00 pm to 11:00 pm)');
+  var f = copy(HOURS); delete f.weekday.days; assert.strictEqual(trap.weekdayWords(trap.readHours(f)), '4:00 pm to 9:00 pm');
+});
 test('Christmas and New Year crosses the year end: Monday 21 December to Friday 1 January', function () {
   eq(trap.weeksOf(H, 2026)[0], { name: 'Christmas and New Year', from: '2026-12-21', to: '2027-01-01' });
   ['2026-12-21', '2026-12-31', '2027-01-01'].forEach(function (d) {
@@ -466,6 +474,8 @@ if (GAME) {
     eq(data('site.json').layouts.list, json('trapdoor/karts/site.json').layouts.list);
     eq(data('rates.json').trapdoor.sales, JSON.parse(fs.readFileSync(game('money/rates.json'), 'utf8')).trapdoor.sales);
     eq([PRICES.escape.each, PRICES.escape.peak], [v.attractions.escape.price.each, v.attractions.escape.price.peak]); eq(VENUE.groups, v.groups); eq(VENUE.passes, v.passes);
+    eq(VENUE.members.plans, v.members.plans); eq(VENUE.sundries, v.sundries); eq(VENUE.members.plans.map(function (m) { return m.price; }), [39, 89, 79, 149]); eq([v.sundries.photo.price, v.sundries.locker.price, v.sundries.sock.price], [12, 4, 5]);
+    eq(VENUE.tower.floors.map(function (f) { return f.level; }), v.tower.floors.map(function (f) { return f.level; }));
     eq(VENUE.leagues, v.leagues); eq(VENUE.attractions.party.packages, v.attractions.party.packages);
     eq(VENUE.opens, v.opens); eq(VENUE.attractions.karts.routines, v.attractions.karts.routines); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
   });

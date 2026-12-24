@@ -95,26 +95,38 @@
       return { id: date + '-group-' + g.id + '-' + start.replace(':', ''), kind: 'group', group: g.id, date: date, start: start, players: players, team: String(team || '').trim().slice(0, 40) };
     }
     /* When one can begin: [{ start: 'HH:MM', end (minutes), legs, free, mine }]; players: how many (the fewest when
-       left out). free: it can be booked; mine: his booking of it then, or null. */
-    function groupStarts(g, date, s, bookings, play, players) {
+       left out). free: it can be booked; mine: his booking of it then, or null; early: it starts before the doors
+       open. now: { date, min }: for a booking made the same day the game leaves out the starts its early team could
+       not be called in for. */
+    function groupStarts(g, date, s, bookings, play, players, now) {
       var q = dayOf(date, s), n = players || companies.min, mine = bookings.filter(function (b) { return b.date === date; }), busy = busyOn(date, s, mine, play);
       var had = mine.some(function (b) { return b.kind === 'group'; });
-      return M.groups.groupStarts(g, venue, q, n).map(function (m) {
+      return M.groups.groupStarts(g, venue, q, n, { now: now && now.date === date ? now.min * 60 + 59 : null }).map(function (m) {
         var t = esc.toTime(m), legs = M.groups.legsOf(g, m, n, venue, q);
-        return { start: t, end: legs[legs.length - 1].end, legs: legs, free: !had && fits(groupBooking(g, date, t, n, ''), s, busy),
+        return { start: t, end: legs[legs.length - 1].end, legs: legs, early: m < q.open, free: !had && fits(groupBooking(g, date, t, n, ''), s, busy),
           mine: mine.filter(function (b) { return b.kind === 'group' && b.group === g.id && b.start === t; })[0] || null };
       });
     }
     function bookGroup(g, date, start, players, team, now, s, bookings, play, win) {
-      var x = groupStarts(g, date, s, bookings, play).filter(function (e) { return e.start === start; })[0], w = whenProblem(date, start, now, win);
+      var x = groupStarts(g, date, s, bookings, play, undefined, now).filter(function (e) { return e.start === start; })[0], w = whenProblem(date, start, now, win);
       if (!x) return { problem: 'That time is not on offer that day.' };
       if (w) return { problem: w };
       if (bookings.some(function (b) { return b.kind === 'group' && b.date === date; })) return { problem: 'You have a company booking that day already: one a day.' };
       var n = companySize(players);
       if (n) return { problem: n };
-      x = groupStarts(g, date, s, bookings, play, players).filter(function (e) { return e.start === start; })[0];
+      x = groupStarts(g, date, s, bookings, play, players, now).filter(function (e) { return e.start === start; })[0];
       if (!x || !x.free) return { problem: 'There is no room for that many then: try fewer people or another time.' };
       return { booking: groupBooking(g, date, start, players, team) };
+    }
+    // What a company pays: so much a head, a least sum, and the fee for opening up early.
+    function groupPrice(g, early) { return { each: g.each, flat: 0, least: g.least, fee: early && companies.earlyFee || 0 }; }
+    // His company booking that starts before the doors: { start, end (minutes): the building is theirs, team: when
+    // the early staff come, what }; null when there is none.
+    function earlyParty(date, s, bookings) {
+      var b = bookings.filter(function (x) { return x.kind === 'group' && x.date === date; })[0], q = dayOf(date, s), g = b && groupOf(b.group);
+      if (!g || !M.groups.earlyOf) return null;
+      var t = taken([b], date, s), e = M.groups.earlyOf(t.map(function (x) { return { do: x.kind, start: x.start }; }), venue, q);
+      return e.length ? { start: e[0].open / 60, end: q.open, team: e[0].open / 60 - 45, what: e.map(function (x) { return venue.attractions[x.place].name; }).join(' and ') } : null;
     }
     function companySize(players) {
       if (typeof players !== 'number' || !isFinite(players) || Math.floor(players) !== players || players < 1) return 'Type how many people are coming.';
@@ -183,7 +195,7 @@
       return x ? x.end : 0;
     }
 
-    return { hoursOn: hoursOn, companies: companies, groupOf: groupOf, groupStarts: groupStarts, bookGroup: bookGroup, companySize: companySize, groupWords: groupWords,
+    return { hoursOn: hoursOn, companies: companies, groupOf: groupOf, groupStarts: groupStarts, bookGroup: bookGroup, groupPrice: groupPrice, earlyParty: earlyParty, companySize: companySize, groupWords: groupWords,
       packages: packages, packageOf: packageOf, starts: starts, book: book, sizeProblem: sizeProblem, legWords: legWords, endOf: endOf,
       nights: nights, nextNights: nextNights, teams: teams, enter: enter, entered: entered, holds: holds, taken: taken, leagues: venue.leagues || null };
   }

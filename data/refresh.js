@@ -31,6 +31,7 @@ Object.keys(v.attractions).forEach(function (k) {
 });
 function levels(list) { return list.map(function (f) { return { id: f.id, level: f.level, name: f.name }; }); }
 // "opens": when the building opens (null: no date yet), null too for a game that does not say.
-write('venue.json', { opens: v.opens === undefined ? null : v.opens, floors: levels(v.floors), outdoor: levels(v.outdoor || []), attractions: attractions, leagues: v.leagues, groups: v.groups, passes: v.passes });
+write('venue.json', { opens: v.opens === undefined ? null : v.opens, floors: levels(v.floors), outdoor: levels(v.outdoor || []), attractions: attractions, leagues: v.leagues, groups: v.groups, passes: v.passes, members: v.members && { plans: v.members.plans },
+  sundries: v.sundries, tower: v.tower && { floors: v.tower.floors.map(function (f) { return { level: f.level }; }) } });
 
 write('rates.json', { trapdoor: { sales: read('money/rates.json').trapdoor.sales } });

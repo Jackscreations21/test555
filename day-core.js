@@ -30,11 +30,15 @@
   var GLOW_FROM = '18:00';           // the game's bowling, unless venue.json says
   /* w: { date, day (from trap.dayOf, with karts), items, floors, rooms, timetable, roster (or null),
           bookings: [{ start, minutes, floor, title, words, room }] (his, that still have their place),
+          early: his company booking before the doors ({ start, end, team, what }, extras-core.js), or null,
           track: the karts' layout that day in words ('' for none),
           game: the game's own list for this day, or null } → entries in order */
   function scheduleFor(w) {
     var ours = estimate(w), list = ours;
     if (w.game) list = w.game.reduce(function (out, e) { return out.concat(fromGame(e, w)); }, []).concat(ours.filter(function (e) { return e.soon; }));
+    if (w.early) list = list.concat([
+      { start: w.early.team, end: null, floor: 'all', what: 'The early staff come in for your company', kind: 'staff' },
+      { start: w.early.start, end: w.early.end, floor: 'all', what: 'Private party until ' + clock(w.early.end), more: 'Only the lobby and ' + w.early.what.toLowerCase() + ' are open, for your company', kind: 'group' }]);
     return list.concat(w.bookings.map(function (b) {
       return { start: b.start, end: b.start + b.minutes, floor: b.floor, what: 'Your booking: ' + b.title, more: b.words, kind: 'mine', title: b.title, room: b.room };
     })).sort(inOrder);

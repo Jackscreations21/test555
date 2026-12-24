@@ -2,7 +2,13 @@
  "weekday": {
   "open": "16:00",
   "close": "21:00",
-  "curve": "evening"
+  "curve": "evening",
+  "days": {
+   "5": {
+    "close": "23:00",
+    "crowd": "friday"
+   }
+  }
  },
  "fullWeekday": {
   "open": "10:00",

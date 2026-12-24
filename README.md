@@ -168,7 +168,7 @@ be booked for a day before it opens. Without an `opens` line the building counts
 
 ### Extending the hours of a day, and opening the go-karts
 
-Ordinary weekdays are evenings only (4:00 pm to 9:00 pm); weekends and holiday weeks are 8:00 am to 11:00 pm.
+Ordinary weekdays are evenings only (4:00 pm to 9:00 pm, Fridays to 11:00 pm); weekends and holiday weeks are 8:00 am to 11:00 pm.
 
 1. Press **Edit hours** above the calendar.
 2. Pick **Full day** (10:00 am to 8:00 pm) or **Long hours** (8:00 am to 11:00 pm), then click a weekday. Click it again to put it back.
@@ -201,10 +201,12 @@ The axe lanes (1 to 6) are for grown-ups only, so the form asks; the darts lanes
 its times. A package keeps its lanes, match and room, so they cannot be booked twice.
 
 **Companies** books fifteen to thirty people on a weekday, one booking a day: the form shows the lanes that many need and the price with its least sum.
+They can start from 12:30 pm, before the doors open, for a fee; the whole day then shows a private party until opening.
 
 **Prices** are what visitors pay, from the game's `assets/money/rates.json`: escape rooms and bowling show each time's own price, since they cost more at
-busy times. Your own bookings are free in the game. The wristbands (The Double, The Triple) are only shown: the game sells them at its ticket desk, and
-a booking has no place for one.
+busy times. Your own bookings are free in the game. The **Prices** tab has them all, with the wristbands, the memberships and
+the small things (pictures, lockers, socks). Wristbands and memberships are only shown: the game sells them at its ticket desk, and a booking has no place
+for one. Your own membership card is free: take it or hand it back there, the same card as in the game's Money panel.
 
 **Leagues** shows the bowling league (Tuesdays) and the kart league (the first day of the week the track is open), their next nights and teams.
 Type a name to enter, change it, or leave; it is the same entry as at the boards in the game, where the table is. League nights are marked on the
@@ -234,6 +236,7 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | Key | Who writes it | What it is |
 | --- | --- | --- |
 | `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", "YYYY-MM-DD full", …]`, in order: the plain date keeps the weekend's hours, `full` a full weekday's |
+| `midtown.trapdoor.member` | this page and the game | `{"since": "YYYY-MM-DD"}`: your own free membership card; no key, no card |
 | `midtown.trapdoor.leagues` | this page and the game | `{"bowling": {"team", "since": "YYYY-MM-DD"} or null, "karts": {"name", "since"} or null}` |
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
 | `midtown.trapdoor.kartLayouts` | this page | `{"YYYY-MM-DD": "A", "B" or "C", …}`, only the days he changed, in order, at most 400 |

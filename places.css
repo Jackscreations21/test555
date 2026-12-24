@@ -180,6 +180,11 @@
 .slot-price.is-peak { font-weight: 700; }
 .passes { margin: 1rem 0 0; padding: 0.6rem 0.9rem; border: 1px dashed var(--muted); color: var(--ink); font-size: 0.93rem; }
 .form-total { margin: 0.3rem 0 0; font-weight: 600; }
+.prices { margin: 0.6rem 0; }
+.prices div { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: 0.4rem 0; border-top: 1px solid var(--rule); }
+.prices dt { font-weight: 600; }
+.prices dt small { display: block; font-weight: 400; color: var(--muted); }
+.prices dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
 .league-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.1rem 1rem; margin: 0.6rem 0; padding: 0; list-style: none; font-size: 0.92rem; }
 .league-teams .is-his { font-weight: 700; color: var(--accent); }
 .legs { margin: 0 0 0.8rem; padding-left: 1.2rem; font-size: 0.93rem; }
