@@ -9,6 +9,10 @@
 
 The online schedule for **The Understudy** at the Van Wezel Performing Arts Hall (the virtual one, in the theater game).
 
+The calendar also shows **Beetlejuice** at Carol Morsani Hall, in green. It plays by a rule, not a list of dates: from Saturday 2 January 2027 every
+evening at 7:30 pm, and at 2:00 pm too on Saturdays and Sundays after that first day. The rule is in `other-shows.json`; the game has its own copy in `midtown.html`,
+so change both. The showtime editor changes only The Understudy.
+
 **The page:** https://jackscreations21.github.io/test555/theatres.html
 
 It shows every performance on a month calendar (or as a list: the **Calendar | List** switch), with its curtain time and a "day sheet" of when things happen: when the tech crew arrive, when the actors start coming in, when the house opens, and so on. It also shows a live countdown to the next performance.
@@ -27,11 +31,13 @@ Later, the game will read the same schedule and use it to decide when the crew a
 | `schedule-core.js`, `pin-gate.js` | Shared by the schedule page and the editor: the rules a schedule must follow, and the PIN pad. |
 | `calendar-core.js`, `calendar-view.js` | Shared by both pages: the month calendar and the editor's changes. |
 | `trapdoor.html`, `trapdoor.js` | The Trapdoor's calendar and booking page. |
+| `extras-core.js` | The birthday packages and the leagues, worked out by the game's own modules, fetched from its site. |
+| `other-shows.json`, `shows-core.js` | What plays at the other theatres (Beetlejuice), drawn on the theatres' calendar. |
 | `trapdoor-core.js`, `escape-core.js`, `day-core.js` | Its rules: opening hours and date, extended days, kart days, lanes, matches, tee times and party rooms; the escape rooms; everything in a day. |
 | `game-files.js`, `front.js` | Fetching the game's files; the "Opening soon" on the front page's card. |
 | `escape.html` | The old address: goes to `trapdoor.html#escape`. |
 | `data/` | Saved copies of the game's files about The Trapdoor, used only when the game's own cannot be reached. |
-| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js`, `node test/day.test.js <path to midtown_theater_gms>` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
+| `test/` | Checks, run with `node test/calendar.test.js`, `node test/escape.test.js`, `node test/day.test.js`, `test/extras.test.js`, `test/shows.test.js` and `node test/trapdoor.test.js <path to midtown_theater_gms>` (the path is optional: with it, the rules are compared with the game's own code). |
 | `set-pin.html` | A helper page for setting the PIN. |
 | `SCHEMA.md` | Technical notes for the game side. |
 
@@ -161,8 +167,10 @@ be booked for a day before it opens. Without an `opens` line the building counts
 
 ### Extending the hours of a day, and opening the go-karts
 
+Ordinary weekdays are evenings only (4:00 pm to 9:00 pm); weekends and holiday weeks are 8:00 am to 11:00 pm.
+
 1. Press **Edit hours** above the calendar.
-2. Click a weekday. It turns purple and gets the long weekend hours. Click it again to put it back.
+2. Pick **Full day** (10:00 am to 8:00 pm) or **Long hours** (8:00 am to 11:00 pm), then click a weekday. Click it again to put it back.
 3. **Undo** takes back the last change; **Clear all my extended days** takes them all off (Undo brings them back).
 4. Press **Edit hours** again when you are done.
 
@@ -182,9 +190,18 @@ has a purple edge and says "Your choice". Undo and **Clear all my track choices*
 
 ### Booking
 
-Click a day, pick a tab (escape rooms, bowling, laser tag, mini golf, go-karts, party rooms), click a green time, say how many people,
+Click a day, pick a tab (escape rooms, bowling, axes and darts, laser tag, mini golf, go-karts, climbing, virtual reality, party rooms), click a green time, say how many people,
 and press **Book it**. The arcade needs no booking. To cancel, press **View or cancel** under My bookings. Something the game has
 not opened yet says "Opening soon", and opens here by itself when it opens there.
+
+The axe lanes (1 to 6) are for grown-ups only, so the form asks; the darts lanes (7 to 12) are for anybody.
+
+**Birthdays** has the packages: two things to do with a party room between them, at one price. Pick a start and the form shows every part with
+its times. A package keeps its lanes, match and room, so they cannot be booked twice.
+
+**Leagues** shows the bowling league (Tuesdays) and the kart league (the first day of the week the track is open), their next nights and teams.
+Type a name to enter, change it, or leave; it is the same entry as at the boards in the game, where the table is. League nights are marked on the
+calendar, and the lanes and heats a league has cannot be booked.
 
 ### The whole day
 
@@ -209,11 +226,12 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 
 | Key | Who writes it | What it is |
 | --- | --- | --- |
-| `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", …]`, the extended days, in order |
+| `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", "YYYY-MM-DD full", …]`, in order: the plain date keeps the weekend's hours, `full` a full weekday's |
+| `midtown.trapdoor.leagues` | this page and the game | `{"bowling": {"team", "since": "YYYY-MM-DD"} or null, "karts": {"name", "since"} or null}` |
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |
 | `midtown.trapdoor.kartLayouts` | this page | `{"YYYY-MM-DD": "A", "B" or "C", …}`, only the days he changed, in order, at most 400 |
 | `midtown.escape.bookings` | this page | `[{"id", "date": "YYYY-MM-DD", "room": <number>, "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]` |
-| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) |
+| `midtown.trapdoor.bookings` | this page | `[{"id", "kind": "bowling", "lasertag", "minigolf", "karts", "axe", "climb", "vr" or "party", "unit": <number>, "date": "YYYY-MM-DD", "start": "HH:MM", "players": <number>, "team": "<name or empty>"}]`. `unit` counts from 0 as in the game: lane 1 is 0; always 0 for laser tag, golf and the karts (gas or electric goes by the start) and climbing; axes and darts are both `axe`, 0 to 5 the axe lanes and 6 to 11 the darts. A birthday package is `{"id", "kind": "package", "package": "strike", "date", "start", "players", "team", "room": 0 or 1}` |
 | `midtown.escape.state` | the game | `{"installed": {"1": "<set slug>" or null, …}, "updated": <ms>}` |
 
 ## If the page looks out of date

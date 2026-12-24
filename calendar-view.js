@@ -18,7 +18,8 @@
   /* opts:
        grid, title, prev, next, todayBtn   elements
        today()            the theatre's today, "YYYY-MM-DD"
-       shows(date)        [{ id, curtain, past, example, ghost: 'add'|'remove'|undefined }]
+       shows(date)        [{ id, curtain, past, example, ghost: 'add'|'remove'|undefined,
+                             show: the title of a show other than the page's own (optional) }]
        dayClass(date)     extra classes for a day ('' if none)
        dayNote(date)      extra words for screen readers ('' if none)
        onOpen(date, e, showId)   a day (or one of its chips) was clicked or Enter was pressed
@@ -39,7 +40,7 @@
       if (!real.length) words += ', no show';
       else {
         words += ', ' + real.length + (real.length === 1 ? ' show: ' : ' shows: ') + real.map(function (x) {
-          return cal.clock12(x.curtain) + ' ' + cal.kindOf(x.curtain) + (x.past ? ' (over)' : '') + (x.ghost === 'remove' ? ' (to be removed)' : '');
+          return (x.show ? x.show + ' ' : '') + cal.clock12(x.curtain) + ' ' + cal.kindOf(x.curtain) + (x.past ? ' (over)' : '') + (x.ghost === 'remove' ? ' (to be removed)' : '');
         }).join(', ');
       }
       var adds = list.filter(function (x) { return x.ghost === 'add'; });
@@ -52,10 +53,10 @@
     function chip(x) {
       if (opts.chip) return opts.chip(x);
       var kind = cal.kindOf(x.curtain);
-      var c = el('span', 'chip chip-' + kind + (x.past ? ' is-past' : '') + (x.ghost ? ' ghost-' + x.ghost : '') + (x.example ? ' is-example' : ''));
+      var c = el('span', 'chip chip-' + (x.show ? 'other' : kind) + (x.past ? ' is-past' : '') + (x.ghost ? ' ghost-' + x.ghost : '') + (x.example ? ' is-example' : ''));
       c.dataset.show = x.id || '';
       c.appendChild(el('b', null, cal.clock12(x.curtain)));
-      c.appendChild(el('span', 'chip-word', x.ghost === 'add' ? 'New' : kind === 'matinee' ? 'Matinee' : 'Evening'));
+      c.appendChild(el('span', 'chip-word', x.show ? x.show : x.ghost === 'add' ? 'New' : kind === 'matinee' ? 'Matinee' : 'Evening'));
       return c;
     }
 
@@ -111,7 +112,7 @@
             dots.setAttribute('aria-hidden', 'true');
             list.forEach(function (x) {
               if (opts.dot) { dots.appendChild(opts.dot(x)); return; }
-              dots.appendChild(el('span', 'dot dot-' + cal.kindOf(x.curtain) + (x.ghost ? ' ghost-' + x.ghost : '') + (x.past ? ' is-past' : '')));
+              dots.appendChild(el('span', 'dot dot-' + (x.show ? 'other' : cal.kindOf(x.curtain)) + (x.ghost ? ' ghost-' + x.ghost : '') + (x.past ? ' is-past' : '')));
             });
             if (real.length > 1 && !opts.dot) dots.appendChild(el('span', 'dot-count', String(real.length)));
             cell.appendChild(dots);

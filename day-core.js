@@ -10,7 +10,7 @@
    An entry: { start, end (or null), floor, what, kind, series, more, power, guess, soon, mine }
      start, end   minutes after midnight; past 1440 is after midnight
      floor        a level of venue.json, or 'all' for the whole building
-     kind         staff, doors, open, game, reset, session, race, garage, glow, clean, last, night,
+     kind         staff, doors, open, game, reset, session, race, package, league, garage, glow, clean, last, night,
                   change (the kart crew change the track over), mine
      room         the escape room's number
      series       entries with the same one are shown as one row that opens: { key, name, about? }
@@ -41,9 +41,9 @@
   }
 
   /* The game's entry → ours (one, or one for each start of a rule).
-     { start: 'HH:MM', end?, nextDay?, endNextDay?, floor, what, kind, room?, every?, last?, count?, kart?, layout? }
+     { start: 'HH:MM', end?, nextDay?, endNextDay?, floor, what, kind, room?, every?, last?, count?, kart?, layout?, starts? }
      Its kart heats come one by one, with their layout, so its rule for them is left out. */
-  var KIND = { escape: 'game', bowling: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors', heat: 'race' };
+  var KIND = { escape: 'game', bowling: 'session', axe: 'session', climb: 'session', vr: 'session', lasertag: 'session', minigolf: 'session', party: 'session', arcade: 'open', cafe: 'open', cleaning: 'clean', lockup: 'doors', heat: 'race' };
   function fromGame(e, w) {
     function min(t, next) { return t ? esc.toMin(t) + (next ? 1440 : 0) : null; }
     var start = min(e.start, e.nextDay), end = min(e.end, e.nextDay || e.endNextDay), kind = KIND[e.kind] || e.kind, colon = e.what.indexOf(':');
@@ -58,6 +58,10 @@
       var k = w.items.filter(function (i) { return i.kind === 'karts'; })[0], ids = w.game.reduce(function (a, x) { return x.kind === 'heat' && a.indexOf(x.layout) < 0 ? a.concat(x.layout) : a; }, []);
       return [race(k, start, end, e.kart, ids.length > 1 ? 'Layouts ' + ids.join(', then ') : w.track, ids.length > 1 ? 'layout ' + e.layout : '')];
     }
+    if (e.kind === 'package' && Array.isArray(e.starts)) {
+      var name = colon > 0 ? e.what.slice(0, colon) : e.what;
+      return e.starts.map(function (t) { return { start: esc.toMin(t), end: null, floor: e.floor, what: 'Can begin', kind: 'package', series: { key: 'package ' + e.package, name: name, about: colon > 0 ? e.what.slice(colon + 1).trim() : '' } }; });
+    }
     if (!e.every || !it) return [one];
     if (e.kind === 'karts') return w.game.some(function (x) { return x.kind === 'heat'; }) ? [] : races(it, w.day, w.track);
     var last = min(e.last), play = end - last;
@@ -69,7 +73,7 @@
   function inOrder(a, b) { return a.start - b.start || rank(a) - rank(b) || (a.end || a.start) - (b.end || b.start) || (a.what < b.what ? -1 : a.what > b.what ? 1 : 0); }
 
   function estimate(w) {
-    var q = w.day, out = [], long = q.kind !== 'weekday';
+    var q = w.day, out = [], long = q.kind !== 'weekday' && q.kind !== 'full';
     function add(start, end, floor, what, kind, o) { var e = { start: start, end: end, floor: floor, what: what, kind: kind }, k; for (k in o) e[k] = o[k]; out.push(e); }
     function item(kind) { return w.items.filter(function (i) { return i.kind === kind; })[0]; }
     var roles = w.roster ? w.roster.roles.filter(function (r) { return !r['for'] || (item(r['for']) && !(r['for'] === 'karts' && !q.karts)); }) : [];
@@ -91,8 +95,8 @@
     roles.filter(function (r) { return r.id === 'cleaner'; }).forEach(function (r) { add(q.open, q.close, 'all', 'The cleaners go round every floor', 'clean', { more: places(r) + ' at a time: bins, spills, toilets and tables' }); });
 
     /* shift change, a team at a time round the middle of the day */
-    var half = (q.open + q.close) / 2;
-    shifts.forEach(function (r) {
+    var half = (q.open + q.close) / 2, oneShift = w.roster && q.close - q.open <= (w.roster.shifts.oneShift || 0) * 60;
+    if (!oneShift) shifts.forEach(function (r) {
       var mid = half + (r.swap || 0);
       add(mid - w.roster.shifts.overlap, mid, r.floor, r.name + ': the late shift takes over', 'staff', { series: { key: 'shift ' + r.floor, name: 'Shift change' }, more: String(places(r)) + (places(r) === 1 ? ' person' : ' people') });
     });
@@ -109,7 +113,7 @@
     });
     var a = item('arcade');
     if (a) add(q.open, q.close, a.floor, a.name + ': walk in any time', 'open', { soon: !a.ready });
-    [['bowling', 'Lanes'], ['lasertag', 'Match'], ['minigolf', 'Tee time'], ['party', 'Party']].forEach(function (x) {
+    [['bowling', 'Lanes'], ['axe', 'Axes and darts'], ['lasertag', 'Match'], ['minigolf', 'Tee time'], ['climb', 'Session'], ['vr', 'Bays'], ['party', 'Party']].forEach(function (x) {
       var it = item(x[0]);
       if (!it) return;
       trap.startsFor(it.rule, q).forEach(function (s) {

@@ -399,6 +399,9 @@ body.wide .masthead, body.wide main, body.wide .foot { max-width: 78rem; }
 .chip-word { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; }
 .chip-matinee { background: var(--mat-bg); border-color: var(--mat); color: var(--mat-ink); }
 .chip-evening { background: var(--eve-bg); border-color: var(--eve); color: var(--eve-ink); }
+.chip-other { background: var(--add-bg); border-color: var(--add); color: var(--ink); }
+.dot-other { background: var(--add); }
+.cal-detail .perf-other, .perf-other { border-left: 4px solid var(--add); padding-bottom: 0.9rem; }
 .chip.is-past, .dot.is-past { opacity: 0.45; }
 .cal-day.all-past .cal-num { color: var(--done); }
 .chip.is-example { border-left-style: dashed; }

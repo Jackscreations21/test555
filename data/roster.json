@@ -6,7 +6,8 @@
   "breakShort": 20,
   "breakLong": 30,
   "longFrom": 6.5,
-  "note": "minutes. The early shift comes 30 minutes before the doors open; the late shift half an hour before the middle of the day; a break is 20 minutes, 30 in a shift longer than six and a half hours. swap (on a role): minutes from the middle of the day at which that team changes over, so the building never changes over all at once"
+  "note": "minutes. The early shift comes 30 minutes before the doors open; the late shift half an hour before the middle of the day; a break is 20 minutes, 30 in a shift longer than six and a half hours. swap (on a role): minutes from the middle of the day at which that team changes over, so the building never changes over all at once. oneShift: on a day open this many hours or fewer there is one team, not two, and nobody changes over",
+  "oneShift": 4
  },
  "roles": [
   {
@@ -35,6 +36,7 @@
    "name": "Front desk",
    "floor": "f1",
    "weekday": 3,
+   "kartWeekday": 1,
    "weekend": 4,
    "rate": 19,
    "swap": -30
@@ -140,7 +142,7 @@
    "team": "host",
    "name": "Party host",
    "floor": "f1",
-   "weekday": 1,
+   "weekday": 2,
    "weekend": 2,
    "rate": 19
   },
@@ -150,7 +152,7 @@
    "name": "Cleaner",
    "floor": "f1",
    "weekday": 3,
-   "weekend": 6,
+   "weekend": 7,
    "rate": 23,
    "swap": -20
   },
@@ -178,7 +180,7 @@
    "team": "cleaner",
    "name": "Night cleaner",
    "floor": "f1",
-   "weekday": 3,
+   "weekday": 4,
    "weekend": 4,
    "rate": 25,
    "night": true,
@@ -238,6 +240,73 @@
    "weekend": 1,
    "rate": 23,
    "after": 5
+  },
+  {
+   "id": "axe-coach",
+   "team": "axe",
+   "name": "Axe coach",
+   "floor": "f5",
+   "for": "axe",
+   "weekday": 3,
+   "weekend": 4,
+   "rate": 21,
+   "swap": -50
+  },
+  {
+   "id": "axe-staff",
+   "team": "axe",
+   "name": "Axes: desk, darts and bar",
+   "floor": "f5",
+   "for": "axe",
+   "weekday": 3,
+   "breaks": 1,
+   "weekend": 4,
+   "rate": 19,
+   "swap": 20
+  },
+  {
+   "id": "axe-technician",
+   "team": "axe",
+   "name": "Axe board technician",
+   "floor": "f5",
+   "for": "axe",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 26,
+   "swap": 45
+  },
+  {
+   "id": "climb-instructor",
+   "team": "climb",
+   "name": "Climbing instructor",
+   "floor": "f3",
+   "for": "climb",
+   "weekday": 2,
+   "weekend": 3,
+   "rate": 24,
+   "swap": -25
+  },
+  {
+   "id": "climb-desk",
+   "team": "climb",
+   "name": "Climbing desk",
+   "floor": "f3",
+   "for": "climb",
+   "weekday": 1,
+   "weekend": 1,
+   "rate": 19,
+   "swap": 10
+  },
+  {
+   "id": "vr-host",
+   "team": "vr",
+   "name": "Virtual reality host",
+   "floor": "f1",
+   "for": "vr",
+   "weekday": 4,
+   "weekend": 5,
+   "rate": 19,
+   "swap": 40
   }
  ]
 }

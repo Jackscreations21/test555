@@ -1,0 +1,41 @@
+/* Shows that play by a rule instead of a list of dates (other-shows.json): every evening from the opening
+   day on, matinees on some days of the week, only the evening on the opening day, some dates dark.
+   Shared by theatres.html (app.js) and test/shows.test.js. No DOM. */
+(function (root) {
+  'use strict';
+
+  var node = typeof module === 'object' && module.exports;
+  var core = node ? require('./schedule-core.js') : root.ScheduleCore;
+  var cal = node ? require('./calendar-core.js') : root.CalendarCore;
+
+  function usable(s) {
+    return !!s && typeof s === 'object' && typeof s.id === 'string' && !!s.id && typeof s.title === 'string' && typeof s.theater === 'string' &&
+      core.isRealDate(s.opens) && core.isCurtain(s.evening) && (s.matinee === undefined || core.isCurtain(s.matinee));
+  }
+  // The usable shows in the file; [] if it is missing or damaged.
+  function readShows(file) { return file && Array.isArray(file.shows) ? file.shows.filter(usable) : []; }
+
+  // The curtain times of one show on a date, soonest first: ["14:00", "19:30"].
+  function curtains(show, date) {
+    if (date < show.opens || (show.dark || []).indexOf(date) >= 0) return [];
+    var out = [show.evening];
+    if (show.matinee && date > show.opens && (show.matinee_days || []).indexOf(cal.weekday(date)) >= 0) out.unshift(show.matinee);
+    return out;
+  }
+  // Every performance on a date, of all the shows: [{ id, show, date, curtain }].
+  function on(shows, date) {
+    return shows.reduce(function (all, s) {
+      return all.concat(curtains(s, date).map(function (c) { return { id: s.id + '-' + date + '-' + cal.kindOf(c), show: s, date: date, curtain: c }; }));
+    }, []).sort(function (a, b) { return a.curtain < b.curtain ? -1 : a.curtain > b.curtain ? 1 : 0; });
+  }
+  // When it plays, in words.
+  function words(s) {
+    var days = (s.matinee_days || []).map(function (d) { return cal.DAY_LONG[d]; });
+    return 'From ' + cal.dayLabel(s.opens, { long: true }) + ', every evening at ' + cal.clock12(s.evening) +
+      (s.matinee && days.length ? ', and at ' + cal.clock12(s.matinee) + ' too on ' + days.join(' and ') + ' (only the evening on the opening day)' : '') + '.';
+  }
+
+  var api = { readShows: readShows, curtains: curtains, on: on, words: words };
+  if (node) module.exports = api;
+  else root.ShowsCore = api;
+})(this);

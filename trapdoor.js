@@ -1,6 +1,6 @@
 /* The Trapdoor's page: the calendar of its opening hours, the days he gives extended hours or opens the
    go-karts, the booking of everything in the building, and everything that happens there in a day.
-   The rules are in trapdoor-core.js, escape-core.js and day-core.js; the month calendar is the
+   The rules are in trapdoor-core.js, escape-core.js, extras-core.js (birthdays, leagues) and day-core.js; the month calendar is the
    theatres' (calendar-view.js); the game's files come through game-files.js.
 
    Where things come from:
@@ -10,12 +10,12 @@
    - written here, read by the game: localStorage "midtown.escape.bookings" (the escape rooms),
      "midtown.trapdoor.bookings" (everything else), "midtown.trapdoor.extended" (the extended days) and
      "midtown.trapdoor.kartDays" (the go-karts' extra days) and "midtown.trapdoor.kartLayouts" (the
-     track he chose for a day).
+     track he chose for a day); written here and in the game: "midtown.trapdoor.leagues" (his teams).
    Nothing is sent anywhere. */
 (function () {
   'use strict';
 
-  var esc = EscapeCore, trap = TrapdoorCore, cal = CalendarCore, dayCore = DayCore, load = GameFiles.load;
+  var esc = EscapeCore, trap = TrapdoorCore, cal = CalendarCore, dayCore = DayCore, extra = ExtrasCore, load = GameFiles.load;
   var STATE_KEY = 'midtown.escape.state', ESCAPE_KEY = 'midtown.escape.bookings', BOOK_KEY = 'midtown.trapdoor.bookings';
   var $ = function (id) { return document.getElementById(id); };
   function el(tag, cls, text) {
@@ -32,7 +32,8 @@
     return { date: cal.ymd(d.getFullYear(), d.getMonth() + 1, d.getDate()), min: d.getHours() * 60 + d.getMinutes() };
   }
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-  function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch (e) { return false; } }
+  function writeText(key, text) { try { localStorage.setItem(key, text); return true; } catch (e) { return false; } }
+  function write(key, value) { return writeText(key, JSON.stringify(value)); }
   function readState() { try { return JSON.parse(read(STATE_KEY)); } catch (e) { return null; } }
   // These re-read first, so a change made in another tab or by the game is not lost.
   function saveBookings(kind, change) {
@@ -43,23 +44,37 @@
   function hasRooms(d) { return !!d && Array.isArray(d.rooms) && d.rooms.length > 0; }
 
   var H, items, floors, opens, T, roomsFile, complexFile, roster;      // the hours, the attractions, the levels, the opening date, the escape rooms' timetable and files, the staff
-  var rooms = [], escapes = [], others = [], extended = [], kartDays = [], choices = {}, all = [], clock;   // as last drawn
-  var view, signature = '', tab = 'escape', whole = false, editing = false, editWhat = 'hours', editLayout = 'C', undos = [], layoutNames;
+  var rooms = [], escapes = [], others = [], extended = [], kartDays = [], choices = {}, leagues = '', all = [], clock;   // as last drawn
+  var view, signature = '', tab = 'escape', whole = false, editing = false, editWhat = 'hours', editLayout = 'C', editFull = true, undos = [], layoutNames;
+
+  var E = null, days = {};   // the game's packages and leagues (extras-core.js), null without them; the days worked out since the last refresh
 
   function refresh() {
+    days = {};
     clock = now();
     escapes = esc.readBookings(read(ESCAPE_KEY));
     others = trap.readBookings(read(BOOK_KEY));
-    extended = trap.readExtended(read(H.key), H.max);
+    extended = trap.readExtended(read(H.key), H.max, true);
     kartDays = trap.readExtended(read(trap.KART_KEY), trap.KART_MAX);
     choices = trap.readLayouts(read(trap.LAYOUT_KEY));
     rooms = esc.roomList(roomsFile, complexFile, readState());
-    all = trap.everything(items, T.gameMin, escapes, others);
+    leagues = read(extra.LEAGUES_KEY) || '';
+    all = trap.everything(items, T.gameMin, escapes, others, function (b) { var z = E && E.endOf(b, set()); return z && z - esc.toMin(b.start); });
   }
-  function mark() { return JSON.stringify([clock, escapes, others, extended, kartDays, choices, rooms]); }
+  function mark() { return JSON.stringify([clock, escapes, others, extended, kartDays, choices, leagues, rooms, !!E]); }
   function roomNo(n) { return rooms.filter(function (r) { return r.number === n; })[0] || null; }
   function item(kind) { return items.filter(function (i) { return i.kind === kind; })[0] || null; }
-  function dayOf(date) { return trap.dayOf(H, date, extended, kartDays); }
+  // What he has set, for extras-core.js; with other days than today's lists if given.
+  function set(lists) { return { extended: (lists || {}).extended || extended, kartDays: (lists || {}).kartDays || kartDays, leagues: leagues }; }
+  function dayWith(date, lists) {
+    var day = trap.dayOf(H, date, set(lists).extended, set(lists).kartDays);
+    day.holds = E ? E.holds(date, set(lists), others) : [];
+    return day;
+  }
+  function dayOf(date) { return days[date] || (days[date] = dayWith(date)); }
+  function playOf(kind) { var it = item(kind); return it && it.rule ? it.rule.play : 0; }
+  function packages(date, p) { return E.starts(p, date, set(), others, playOf); }
+  function nights(date) { return E ? E.nights(date, set()) : []; }
   function layoutOf(date) { return trap.layoutOf(H, date, kartDays, choices); }
   function openOn(date) { return trap.isOpen(opens, date); }
   function slots(it, date) { return trap.slotsFor(it, dayOf(date), date, clock, others, T); }
@@ -69,13 +84,14 @@
   function nameOf(x) {
     var b = x.booking, r, it = item(x.kind);
     if (x.kind === 'escape') { r = roomNo(b.room); return { title: r ? r.title : 'Room ' + b.room, where: 'Escape room ' + b.room }; }
+    if (x.kind === 'package') { r = E && E.packageOf(b.package); return { title: 'Birthday package' + (r ? ' ' + r.name : ''), where: b.room === undefined ? '' : 'Party room ' + (b.room + 1) }; }
     return { title: it ? it.name : x.kind, where: it ? placeName(it, b.date, b.start, b.unit) || it.floorName : '' };
   }
-  // days: { extended, kartDays } to ask about others than today's lists.
+  // lists: { extended, kartDays } to ask about others than today's.
   // Which lane or room it is, or gas or electric; '' where there is only the one.
   function placeName(it, date, start, unit) { return trap.typeName(trap.typeAt(it.rule, dayOf(date), start)) || trap.unitName(it.rule, unit); }
-  function troubleOf(x, days) {
-    var b = x.booking, day = days ? trap.dayOf(H, b.date, days.extended, days.kartDays) : dayOf(b.date), it = item(x.kind), r;
+  function troubleOf(x, lists) {
+    var b = x.booking, day = lists ? dayWith(b.date, lists) : dayOf(b.date), it = item(x.kind), r;
     if (!openOn(b.date)) return 'Not open yet: ' + (opens ? 'the building opens on ' + cal.dayLabel(opens, { long: true }) : 'the building opens soon') + '.';
     if (x.kind === 'escape') {
       r = roomNo(b.room);
@@ -84,17 +100,22 @@
       t.hours = function () { return q; };
       return esc.startsFor(t, b.room, b.date).indexOf(b.start) < 0 ? 'The hours that day have changed: there is no game at this time now.' : '';
     }
+    if (x.kind === 'package') return !E || E.endOf(b, set(lists)) ? '' : 'The hours that day have changed: this package cannot begin at that time now.';
     if (!it || !it.ready) return 'This is not open yet.';
     if (trap.shut(it, day)) return 'The karts do not run that day now.';
     return trap.fits(it, day, b) ? '' : 'The hours that day have changed: this time is not on offer now.';
   }
 
   /* ---------- the month ---------- */
-  var KIND_WORD = { weekday: 'Weekday', weekend: 'Weekend', extended: 'Extended' };
+  var KIND_WORD = { weekday: 'Weekday', weekend: 'Weekend', extended: 'Long hours', full: 'Full day' };
   function kindWord(day) { return day.holiday || KIND_WORD[day.kind]; }
   // How many things can be booked on a day right now.
   function freeOn(it, date) {
     if (it.kind === 'escape') return esc.dayCount(T, rooms, date, clock, escapes).free;
+    if (it.kind === 'league') return 0;
+    if (it.kind === 'package') {
+      return !E ? 0 : E.packages.reduce(function (n, p) { return n + packages(date, p).filter(function (x) { return x.rooms.length && esc.windowOf(T, date, x.start, clock) === 'free'; }).length; }, 0);
+    }
     return slots(it, date).filter(function (s) { return s.state === 'free' && s.free.length; }).length;
   }
   function bookable(date) {
@@ -106,6 +127,7 @@
     var day = dayOf(date), past = date < clock.date, out = [{ kind: 'day', day: day, track: layoutOf(date), past: past, planned: !past && !openOn(date) }], mine = mineOn(date);
     if (date === opens && date >= clock.date) out.push({ kind: 'opens', big: 'Opening day', word: '' });
     if (editing) return out;
+    nights(date).forEach(function (n) { out.push({ kind: 'league', big: trap.clock(n.start), word: n.name, past: past }); });
     if (mine.length) out.push({ kind: 'mine', big: mine.length === 1 ? cal.clock12(mine[0].start) : plural(mine.length, 'booking'), word: 'Yours', past: past });
     if (bookable(date)) out.push({ kind: 'free', big: 'Book now', word: '' });
     return out;
@@ -122,10 +144,11 @@
   function dayWords(date) {
     var day = dayOf(date), mine = mineOn(date);
     return cal.dayLabel(date, { long: true }) + (date === clock.date ? ', today' : '') + ', ' +
-      (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'extended by you' : day.kind) +
+      (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'long hours, by you' : day.kind === 'full' ? 'full day, by you' : day.kind) +
       (openOn(date) ? ', open ' : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' + trackWords(layoutOf(date)) : '') + (date === opens ? ', opening day' : '') +
       (editing ? (!switches(date) ? ', cannot be switched' : editWhat === 'track' ? ', press Enter for ' + (editLayout ? 'layout ' + editLayout : 'the scheduled track') : editWhat === 'karts' ? (day.karts ? ', press Enter to close the karts' : ', press Enter to open the karts') :
-        day.kind === 'weekday' ? ', press Enter for extended hours' : ', press Enter for normal hours') :
+        day.kind === (editFull ? 'full' : 'extended') ? ', press Enter for normal hours' : editFull ? ', press Enter for a full day' : ', press Enter for the long hours') :
+        nights(date).map(function (n) { return ', ' + n.name + ' at ' + trap.clock(n.start); }).join('') +
         (mine.length ? ', you have ' + plural(mine.length, 'booking') : '') + (bookable(date) ? ', open for booking' : ''));
   }
   function chip(x) {
@@ -202,20 +225,24 @@
     changeDays('track', function () { return got.choices; }, words);
     return words;
   }
-  function trackButtons(label, picked, words, choose) {
+  // A row of choices: [{ id, words, name (for screen readers, if other) }].
+  function choiceButtons(label, picked, list, choose) {
     var g = el('div', 'view-bar track-bar');
     g.setAttribute('role', 'group'); g.setAttribute('aria-label', label);
-    [null].concat(trap.LAYOUTS).forEach(function (id) {
-      var b = el('button', 'seg', id || words);
-      b.type = 'button'; b.dataset.track = id || 'none';
-      if (id) b.setAttribute('aria-label', layoutNames[id].name);
-      b.setAttribute('aria-pressed', String(picked === id));
-      b.addEventListener('click', function () { choose(id); });
+    list.forEach(function (x) {
+      var b = el('button', 'seg', x.words);
+      b.type = 'button'; b.dataset.track = String(x.id);
+      if (x.name) b.setAttribute('aria-label', x.name);
+      b.setAttribute('aria-pressed', String(picked === x.id));
+      b.addEventListener('click', function () { choose(x.id); });
       g.appendChild(b);
     });
     return g;
   }
-  function refill(box, make) {   // draws a row of track buttons again and keeps the focus on the same one
+  function trackButtons(label, picked, words, choose) {
+    return choiceButtons(label, picked, [{ id: null, words: words }].concat(trap.LAYOUTS.map(function (id) { return { id: id, words: id, name: layoutNames[id].name }; })), choose);
+  }
+  function refill(box, make) {   // draws a row of choices again and keeps the focus on the same one
     var held = box.contains(document.activeElement) ? document.activeElement.dataset.track : null;
     box.textContent = '';
     make();
@@ -225,35 +252,37 @@
     if (editWhat === 'track') { setTrack(date, editLayout); return; }
     refresh();
     var karts = editWhat === 'karts', label = cal.dayLabel(date, { long: true });
-    var got = karts ? trap.toggleKartDay(H, date, kartDays, clock.date) : trap.toggleDay(H, date, extended, clock.date);
+    var got = karts ? trap.toggleKartDay(H, date, kartDays, clock.date) : trap.toggleDay(H, date, extended, clock.date, !!H.full && editFull);
     if (got.problem) { say(got.problem); return; }
     var words = karts ? label + (got.on ? ': the go-karts are open. The hours stay ' : ': no go-karts. The hours stay ') + trap.hoursWords(dayOf(date)) + '.' :
-      label + (got.on ? ' now has extended hours: ' : ' is back to its normal hours: ') + trap.hoursWords(trap.dayOf(H, date, got.list)) + '.';
+      label + (got.on ? (H.full && editFull ? ' is now a full day: ' : ' now has the long hours: ') : ' is back to its normal hours: ') + trap.hoursWords(trap.dayOf(H, date, got.list)) + '.';
     changeDays(editWhat, function () { return got.list; }, words);
   }
   function renderEdit() {
     var L = LISTS[editWhat], track = editWhat === 'track', list = track ? Object.keys(L.now()) : L.now(), karts = editWhat === 'karts';
     $('edit-hours').setAttribute('aria-pressed', String(editWhat === 'hours'));
     $('edit-track').setAttribute('aria-pressed', String(track));
-    $('edit-layouts').hidden = !track;
+    $('edit-layouts').hidden = karts || (!track && !H.full);
     refill($('edit-layouts'), function () {
-      $('edit-layouts').appendChild(el('span', 'field-label', 'Track: '));
-      $('edit-layouts').appendChild(trackButtons('The track to give a day', editLayout, 'As scheduled', function (id) { editLayout = id; say(''); draw(); }));
+      if (karts) return;
+      $('edit-layouts').appendChild(el('span', 'field-label', track ? 'Track: ' : 'Hours: '));
+      $('edit-layouts').appendChild(track ? trackButtons('The track to give a day', editLayout, 'As scheduled', function (id) { editLayout = id; say(''); draw(); }) :
+        choiceButtons('The hours to give a day', editFull, [{ id: true, words: 'Full day, ' + trap.hoursWords(H.full || H.weekday) }, { id: false, words: 'Long hours, ' + trap.hoursWords(H.weekend) }], function (id) { editFull = id; say(''); draw(); }));
     });
     $('edit-karts').setAttribute('aria-pressed', String(karts));
     $('edit-help').textContent = track ? 'Pick a track, then click any day the karts run. As scheduled: the big track every Saturday and every other Sunday, the small one on the other days, A and B by turns.' :
       karts ? 'Click a weekday to open the go-karts that day. Click it again to close them. They run every weekend and holiday week already. This does not change the hours.' :
-      'Click a weekday to keep it open for the long hours, ' + trap.hoursWords(H.weekend) + '. Click it again to put it back to ' +
+      (H.full ? 'Pick the hours, then click a weekday to give it them. Click it again to put it back to ' : 'Click a weekday to give it the long hours. Click it again to put it back to ') +
       trap.hoursWords(H.weekday) + '. Weekends and holiday weeks have the long hours already. This does not open the go-karts.';
     $('edit-undo').disabled = !undos.length;
     $('edit-clear').textContent = L.clear;
     $('edit-clear').disabled = !list.length;
-    var box = $('edit-list'), next = list.filter(function (d) { return d >= clock.date; });
+    var box = $('edit-list'), next = list.filter(function (d) { return d.slice(0, 10) >= clock.date; });
     box.textContent = '';
     if (!next.length) { box.appendChild(el('p', 'hint small', L.none)); return; }
     var ul = el('ul', 'edit-days');
-    next.forEach(function (d) {
-      var li = el('li'), b = el('button', null, cal.dayLabel(d, { year: d.slice(0, 4) !== clock.date.slice(0, 4) }) + (track ? ': ' + choices[d] : ''));
+    next.forEach(function (entry) {
+      var d = entry.slice(0, 10), li = el('li'), b = el('button', null, cal.dayLabel(d, { year: d.slice(0, 4) !== clock.date.slice(0, 4) }) + (track ? ': ' + choices[d] : karts || !H.full ? '' : d === entry ? ': long hours' : ': full day'));
       b.type = 'button';
       b.setAttribute('aria-label', 'Show ' + cal.dayLabel(d, { long: true }) + ' on the calendar');
       b.addEventListener('click', function () { view.focusDate(d); });
@@ -396,27 +425,102 @@
       s.mine.forEach(function (b) {
         grid.appendChild(slotEl(s, { minutes: rule.play, mine: b, unit: placeName(it, date, s.start, b.unit), name: it.name, key: b.id, open: function () { openForm({ kind: it.kind, id: b.id }); } }));
       });
-      if (!s.free.length && !s.mine.length && it.rule.pattern) {
-        var open = el('div', 'slot slot-late'); open.appendChild(el('b', null, cal.clock12(s.start))); open.appendChild(el('span', 'slot-word', 'Time trials')); grid.appendChild(open);
+      if (!s.free.length && !s.mine.length && (s.kept || rule.pattern)) {
+        var open = el('div', 'slot slot-late'); open.appendChild(el('b', null, cal.clock12(s.start))); open.appendChild(el('span', 'slot-word', s.kept ? 'Taken' : 'Time trials')); grid.appendChild(open);
       }
       if (s.free.length && s.state !== 'past') grid.appendChild(slotEl(s, {
-        minutes: rule.play, mine: null, name: it.name, key: it.kind + ' ' + s.start, free: rule.pattern ? placeName(it, date, s.start, 0) + ', free' : rule.units > 1 ? plural(s.free.length, rule.unit) + ' free' : 'Free',
+        minutes: rule.play, mine: null, name: it.name, key: it.kind + ' ' + s.start, free: rule.pattern ? placeName(it, date, s.start, 0) + ', free' : rule.groups.length ? groupsFree(rule, s.free) : rule.units > 1 ? plural(s.free.length, rule.unit) + ' free' : 'Free',
         open: function () { openForm({ kind: it.kind, date: date, start: s.start }); }
       }));
     });
     if (hidden && date === clock.date) box.insertBefore(el('p', 'hint small', 'Earlier times today are over.'), box.firstChild);
   }
 
+  // "6 axe, 5 darts free"
+  function groupsFree(rule, free) {
+    return rule.groups.map(function (g) { return free.filter(function (u) { return u >= g.from && u <= g.to; }).length + ' ' + g.name; }).join(', ') + ' free';
+  }
   // The booking rule under an attraction's name, in plain words.
   function facts(it) {
     var r = it.rule, size = r.min + ' to ' + r.max + ' people';
     var words = it.kind === 'party' ? 'A room to yourselves for ' + r.play + ' minutes, ' + size + '.' :
       it.kind === 'bowling' ? plural(r.units, 'lane') + ', ' + r.play + ' minutes a booking, ' + size + ' a lane.' :
-      it.kind === 'karts' ? 'A session every ' + r.every + ' minutes, gas or electric karts, ' + size + ' a booking.' + (r.pattern && r.pattern.indexOf('open') >= 0 ? ' Time trials are open track: no booking.' : '') :
+      it.kind === 'karts' ? 'A session every ' + r.every + ' minutes, gas or electric karts, ' + size + ' a booking.' + (r.pattern && r.pattern.indexOf('open') >= 0 ? ' Time trials are open track: no booking.' : '') + (r.minHeight ? ' Drivers are ' + metres(r.minHeight) + ' or taller.' : '') :
       it.kind === 'lasertag' ? 'A match every ' + r.every + ' minutes. Book for ' + size + '.' :
+      it.kind === 'axe' ? 'A lane for ' + r.play + ' minutes, ' + size + '. ' + r.groups.map(function (g) { return trap.typeName(g.name) + ': lanes ' + (g.from + 1) + ' to ' + (g.to + 1); }).join('. ') + '.' +
+        (r.adults ? ' The axe lanes are for grown-ups only; the darts are for anybody.' : '') :
+      it.kind === 'climb' ? 'A session of ' + r.play + ' minutes, ' + size + ' a booking, ' + r.capacity + ' on the wall at most.' + (r.minHeight ? ' Anybody shorter than ' + metres(r.minHeight) + ' stays on the boulders, with a grown-up.' : '') :
+      it.kind === 'vr' ? 'A bay for ' + r.play + ' minutes, ' + size + '.' :
       'A tee time every ' + r.every + ' minutes, ' + size + '. A round takes about ' + r.play + ' minutes.';
     if (r.need > r.min && it.kind === 'lasertag') words += ' A match needs ' + r.need + ' players: with fewer, you are put in with others or the staff join in.';
     return words + (r.walkIn ? ' You can also just walk in if something is free.' : '');
+  }
+
+  function metres(m) { return m.toFixed(2) + ' m'; }
+
+  /* ---------- the birthday packages ---------- */
+  function packagePanel(box, date) {
+    if (!E) { box.appendChild(el('p', 'big-note', 'The birthday packages could not be fetched from the game just now. Reload to try again.')); return; }
+    E.packages.forEach(function (p) {
+      var card = el('article', 'room pack'), h = el('h3', null, p.name), list = packages(date, p), grid = el('div', 'times');
+      h.id = 'pack-' + p.id;
+      card.setAttribute('aria-labelledby', h.id);
+      card.appendChild(h);
+      card.appendChild(el('p', 'blurb', p.what + '.'));
+      var f = el('p', 'room-facts');
+      ['$' + p.price + ' a head', p.minParty + ' to ' + p.maxParty + ' people', 'Ages ' + p.ages, 'A host all the way'].forEach(function (t) { f.appendChild(el('span', null, t)); });
+      card.appendChild(f);
+      if (!list.length) card.appendChild(el('p', 'room-shut', p.kartDays && !dayOf(date).karts ? 'Only on days the go-karts run.' : 'There is no time for this one in that day\'s hours.'));
+      list.forEach(function (x) {
+        var s = { start: x.start, state: esc.windowOf(T, date, x.start, clock) };
+        if (x.mine) grid.appendChild(slotEl(s, { minutes: x.end - esc.toMin(x.start), mine: x.mine, name: p.name, key: x.mine.id, open: function () { openForm({ kind: 'package', id: x.mine.id }); } }));
+        else if (x.rooms.length || s.state !== 'free') grid.appendChild(slotEl(s, { minutes: x.end - esc.toMin(x.start), mine: null, name: p.name, key: p.id + ' ' + x.start, free: 'Until ' + trap.clock(x.end), open: function () { openForm({ kind: 'package', package: p.id, date: date, start: x.start }); } }));
+        else { var t = el('div', 'slot slot-late'); t.appendChild(el('b', null, cal.clock12(x.start))); t.appendChild(el('span', 'slot-word', 'Taken')); grid.appendChild(t); }
+      });
+      card.appendChild(grid);
+      box.appendChild(card);
+    });
+  }
+
+  /* ---------- the leagues ---------- */
+  var leagueSaid = '';
+  function leaguePanel(box, date) {
+    if (!E || !E.leagues) { box.appendChild(el('p', 'big-note', 'The leagues could not be fetched from the game just now. Reload to try again.')); return; }
+    var tonight = nights(date), from = date > clock.date ? date : clock.date;
+    box.appendChild(el('p', 'big-note', tonight.length ? tonight.map(function (n) { return n.name + ', ' + trap.clock(n.start) + ' to ' + trap.clock(n.end) + ': ' + n.what + '.'; }).join(' ') : 'No league this day.'));
+    ['bowling', 'karts'].forEach(function (k) {
+      var L = E.leagues[k], card = el('article', 'room pack'), h = el('h3', null, L.name), his = E.entered(k, set()), word = k === 'bowling' ? 'team' : 'driver';
+      h.id = 'league-' + k;
+      card.setAttribute('aria-labelledby', h.id);
+      card.appendChild(h);
+      card.appendChild(el('p', 'blurb', item(k).name + ', ' + E.leagues.weeks + ' weeks a season. Next: ' + (E.nextNights(k, from, set(), 3).map(function (n) { return cal.dayLabel(n.date) + ' at ' + trap.clock(n.start); }).join(', ') || 'none coming up') + '.'));
+      var ul = el('ul', 'league-teams');
+      E.teams(k, from, set()).forEach(function (t) { ul.appendChild(el('li', t.his ? 'is-his' : null, t.name + (t.his ? ' (you)' : ''))); });
+      card.appendChild(ul);
+      var form = el('form', 'inline-form'), field = el('div', 'field'), label = el('label', 'field-label', his ? 'Your ' + (k === 'bowling' ? 'team' : 'name') : k === 'bowling' ? 'Enter a team: its name' : 'Enter as a driver: your name'), input = el('input'), ok = el('button', 'btn small', his ? 'Change the name' : 'Enter');
+      input.id = 'league-name-' + k; label.htmlFor = input.id; input.type = 'text'; input.maxLength = extra.NAME_MAX; input.autocomplete = 'off'; input.value = his ? his.name : '';
+      input.dataset.slot = 'league ' + k; ok.type = 'submit';
+      field.appendChild(label); field.appendChild(input); form.appendChild(field); form.appendChild(ok);
+      form.addEventListener('submit', function (e) { e.preventDefault(); enterLeague(k, input.value.trim()); });
+      if (his) {
+        var out = el('button', 'btn small plain danger', 'Leave the league');
+        out.type = 'button'; out.addEventListener('click', function () { enterLeague(k, ''); }); form.appendChild(out);
+      }
+      card.appendChild(form);
+      card.appendChild(el('p', 'hint small', his ? (k === 'bowling' ? 'Lane ' + (L.his + 1) + ' is kept for you on league nights: your two best games count, and three team-mates bowl beside you.' : 'Your finishes on league nights count.') + ' The table is on the boards in the game.' :
+        'You take the last ' + word + '\'s place. The table is on the boards in the game.'));
+      box.appendChild(card);
+    });
+    var said = el('p', 'edit-said', leagueSaid);
+    said.setAttribute('role', 'status');
+    box.appendChild(said);
+  }
+  function enterLeague(kind, name) {
+    refresh();
+    var was = E.entered(kind, set()), got = !name && !was ? { problem: 'Type a name first.' } : E.enter(kind, name, clock.date, set());
+    leagueSaid = got.problem || (!writeText(extra.LEAGUES_KEY, got.text) ? 'This browser would not save that. Private windows and blocked storage do that.' :
+      name ? (was ? 'Name changed.' : 'You are in ' + E.leagues[kind].name + '.') : 'You have left ' + E.leagues[kind].name + '.');
+    draw();
   }
 
   function renderTabs(date) {
@@ -424,7 +528,7 @@
       var b = $('tab-' + it.kind), on = it.kind === tab, ahead = cal.daysBetween(clock.date, date), n;
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
-      b.lastChild.textContent = !openOn(date) ? trap.opensWords(opens) : !it.ready ? 'Opening soon' : trap.shut(it, dayOf(date)) ? 'Closed this day' : it.rule && !it.rule.units ? 'Walk in' :
+      b.lastChild.textContent = !openOn(date) ? trap.opensWords(opens) : !it.ready ? 'Opening soon' : trap.shut(it, dayOf(date)) ? 'Closed this day' : it.kind === 'league' ? (nights(date).length ? 'On this day' : 'Enter a team') : it.rule && !it.rule.units ? 'Walk in' :
         ahead < 0 ? 'Over' : ahead > windowOf(it).bookAheadDays ? 'Books later' :
           (n = freeOn(it, date)) ? (it.kind === 'escape' ? plural(n, 'game') : plural(n, 'time')) + ' free' : 'Nothing left';
     });
@@ -440,7 +544,7 @@
     $('day-title').textContent = cal.dayLabel(date, { long: true });
     var sub = $('day-sub');
     sub.textContent = '';
-    sub.appendChild(el('span', 'day-badge day-' + day.kind, day.kind === 'holiday' ? 'Holiday week: ' + day.holiday : day.kind === 'extended' ? 'Extended by you' : KIND_WORD[day.kind]));
+    sub.appendChild(el('span', 'day-badge day-' + day.kind, day.kind === 'holiday' ? 'Holiday week: ' + day.holiday : KIND_WORD[day.kind] + (day.kind === 'extended' || day.kind === 'full' ? ', by you' : '')));
     sub.appendChild(document.createTextNode((ahead === 0 ? 'Today, ' : ahead === 1 ? 'Tomorrow, ' : '') + (open ? (ahead === 0 || ahead === 1 ? 'open ' : 'Open ') : ahead === 0 || ahead === 1 ? 'planned hours ' : 'Planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' : '')));
     $('view-book').setAttribute('aria-pressed', String(!whole));
     $('view-day').setAttribute('aria-pressed', String(whole));
@@ -455,21 +559,22 @@
     head.appendChild(el('small', null, (it.sign ? it.name + ' · ' : '') + it.floorName));
     box.textContent = '';
     $('panel-sub').textContent = '';
-    $('day-note').hidden = open || !it.ready;
+    $('day-note').hidden = open || !it.ready || it.kind === 'league';
     if (!open) $('day-note').textContent = trap.opensWords(opens, true) + '. These are the planned times: nothing can be booked for this day.';
     if (!it.ready) { box.appendChild(el('p', 'big-note', 'Opening soon. You will be able to book it here as soon as it opens in the game.')); return; }
     if (trap.shut(it, day)) { box.appendChild(el('p', 'big-note', closedWords(date))); return; }
+    if (it.kind === 'league') { $('panel-sub').textContent = 'One night a week each, the same teams and drivers all season.'; leaguePanel(box, date); if (held) focusSlot(held); return; }
     if (it.rule && !it.rule.units) {
       box.appendChild(el('p', 'big-note', (open ? 'No booking needed: walk in any time from ' : 'No booking will be needed. The plan is to walk in any time from ') + trap.hoursWords(day) + '.'));
       $('panel-sub').textContent = (it.rule.stay ? 'Most people stay ' + it.rule.stay[0] + ' to ' + it.rule.stay[1] + ' minutes. ' : '') + (it.rule.capacity ? 'Room for ' + it.rule.capacity + ' people at once.' : '');
       return;
     }
-    $('panel-sub').textContent = it.rule ? facts(it) : plural(rooms.filter(function (r) { return !r.closed; }).length, 'room') + ' open. ' + T.gameMin + ' minutes to get out.';
+    $('panel-sub').textContent = it.kind === 'package' ? 'Two things to do with your own party room between them, at one price.' : it.rule ? facts(it) : plural(rooms.filter(function (r) { return !r.closed; }).length, 'room') + ' open. ' + T.gameMin + ' minutes to get out.';
     if (later && open) {
       $('day-note').hidden = false;
       $('day-note').textContent = 'Opens for booking on ' + cal.dayLabel(esc.opensOn(win, date), { long: true }) + '.';
     }
-    if (it.kind === 'escape') escapePanel(box, date, day); else timesPanel(box, it, date);
+    if (it.kind === 'escape') escapePanel(box, date, day); else if (it.kind === 'package') packagePanel(box, date); else timesPanel(box, it, date);
     if (ahead < 0) box.insertBefore(el('p', 'big-note', 'This day is over.'), box.firstChild);
     else if (open && !later && !freeOn(it, date)) box.insertBefore(el('p', 'big-note', 'Nothing left to book this day.'), box.firstChild);
     if (held) focusSlot(held);
@@ -530,6 +635,7 @@
   function seriesWords(r, e) {
     if (e.kind === 'staff') return plural(r.count, 'team') + ', one after another.';
     var about = r.about ? r.about.charAt(0).toUpperCase() + r.about.slice(1) + '. ' : '';
+    if (e.kind === 'package') return about + (r.count === 1 ? 'It can begin at ' + dayCore.clock(r.start) + '.' : 'It can begin at ' + r.count + ' times, the last at ' + dayCore.clock(r.last) + '.');
     if (!r.every) return plural(r.count, 'time') + ' in the day.';
     return about + 'Every ' + (r.every % 60 ? r.every + ' minutes' : r.every === 60 ? 'hour' : r.every / 60 + ' hours') + ', from ' + dayCore.clock(r.start) + '. The last starts at ' + dayCore.clock(r.last) + '.';
   }
@@ -688,13 +794,19 @@
     } else {
       b = want.id ? others.filter(function (x) { return x.id === want.id && x.kind === want.kind; })[0] : null;
       if (!it || (want.id && !b)) return;
-      form = { kind: want.kind, date: b ? b.date : want.date, start: b ? b.start : want.start, min: it.rule.min, max: it.rule.max, title: it.name, minutes: it.rule.play, key: b ? b.id : want.kind + ' ' + want.start };
-      if (!b) free = (slots(it, form.date).filter(function (s) { return s.start === form.start; })[0] || { free: [] }).free;
-      best = Math.min(form.max, Math.max(form.min, form.kind === 'party' ? 8 : 4));
+      var pack = want.kind === 'package' ? E && E.packageOf(b ? b.package : want.package) : null, slot = null;
+      if (want.kind === 'package') {
+        if (!pack && !b) return;
+        slot = pack ? packages(b ? b.date : want.date, pack).filter(function (x) { return x.start === (b ? b.start : want.start); })[0] : null;
+        form = { kind: 'package', pack: pack, slot: slot, date: b ? b.date : want.date, start: b ? b.start : want.start, min: pack ? pack.minParty : 1, max: pack ? pack.maxParty : 1, title: 'Birthday package' + (pack ? ' ' + pack.name : ''),
+          minutes: slot ? slot.end - esc.toMin(slot.start) : 150, key: b ? b.id : want.package + ' ' + want.start };
+      } else form = { kind: want.kind, date: b ? b.date : want.date, start: b ? b.start : want.start, min: it.rule.min, max: it.rule.max, title: it.name, minutes: it.rule.play, key: b ? b.id : want.kind + ' ' + want.start };
+      if (!b && !pack) free = (slots(it, form.date).filter(function (s) { return s.start === form.start; })[0] || { free: [] }).free;
+      best = Math.min(form.max, Math.max(form.min, form.kind === 'party' || pack ? 8 : 4));
     }
     form.booked = b || null;
     var ended = b && esc.minutesUntil(form.date, form.start, clock) <= 0;
-    var where = r ? 'Escape room ' + r.number : [it.floorName, b || it.rule.pattern ? placeName(it, form.date, form.start, b ? b.unit : 0) : ''].filter(Boolean).join(' · ');
+    var where = r ? 'Escape room ' + r.number : [it.floorName, pack || want.kind === 'package' ? (b && b.room !== undefined ? 'Party room ' + (b.room + 1) : '') : b || it.rule.pattern ? placeName(it, form.date, form.start, b ? b.unit : 0) : ''].filter(Boolean).join(' · ');
     $('form-room').textContent = where + (b ? ' · ' + (ended ? 'Started' : 'Booked by you') : '');
     $('form-title').textContent = form.title;
     $('form-when').textContent = cal.dayLabel(form.date, { long: true }) + ', ' + cal.clock12(form.start) + ' to ' + trap.clock(esc.toMin(form.start) + form.minutes);
@@ -703,6 +815,7 @@
     var rows = [['Minimum', plural(form.min, 'player')], ['Limit', plural(form.max, 'player')]];
     if (r) rows.unshift(['Difficulty', hard(r.difficulty, true)]);
     if (form.kind === 'karts' && dayOf(form.date).karts) rows.push(['Track', layoutNames[layoutOf(form.date).layout].name]);
+    if (form.pack) rows.push(['Price', '$' + form.pack.price + ' a head'], ['Ages', form.pack.ages]);
     if (b) rows.push(['Your group', plural(b.players, 'player') + (b.team ? ', ' + b.team : '')]);
     rows.forEach(function (f) {
       var d = el('div');
@@ -712,6 +825,12 @@
       d.appendChild(dd);
       dl.appendChild(d);
     });
+    var legs = $('form-legs');
+    legs.textContent = '';
+    legs.hidden = !form.slot;
+    if (form.slot) E.legWords(form.slot, b ? b.room : undefined).forEach(function (l) {
+      var li = el('li'); li.appendChild(el('b', null, trap.clock(l.start) + ' to ' + trap.clock(l.end))); li.appendChild(document.createTextNode(' ' + l.what)); legs.appendChild(li);
+    });
     $('form-fields').hidden = !!b;
     $('f-ok').hidden = !!b;
     $('f-cancel').hidden = !b || ended;
@@ -719,7 +838,9 @@
     if (!b) {
       $('f-unit-field').hidden = free.length < 2 && !(it.rule && it.rule.units > 1);
       $('f-unit').textContent = '';
-      free.forEach(function (u) { var o = el('option', null, trap.unitName(it.rule, u) || '1'); o.value = u; $('f-unit').appendChild(o); });
+      free.forEach(function (u) { var o = el('option', null, (trap.unitName(it.rule, u) || '1') + (trap.adultsOnly(it.rule, u) ? ' (grown-ups only)' : '')); o.value = u; $('f-unit').appendChild(o); });
+      $('f-adults').checked = false;
+      showAdults();
       if (it.rule) $('f-unit-label').textContent = 'Which ' + it.rule.unit;
       var p = $('f-players');
       p.min = form.min; p.max = form.max; p.value = best && best >= form.min && best <= form.max ? best : form.min;
@@ -733,12 +854,20 @@
     $('form-box').showModal();
     if (b) $('f-close').focus(); else { $('f-players').focus(); $('f-players').select(); }
   }
+  // The axe lanes ask whether everybody is grown up.
+  function showAdults() {
+    var it = item(form.kind);
+    $('f-adults-field').hidden = !(it && it.rule && !$('f-unit-field').hidden && trap.adultsOnly(it.rule, Number($('f-unit').value)));
+  }
+  $('f-unit').addEventListener('change', function () { showAdults(); setError(''); });
+  $('f-adults').addEventListener('change', function () { setError(''); });
   function setError(text) {
     $('f-err').textContent = text;
     $('f-players').setAttribute('aria-invalid', text ? 'true' : 'false');
   }
   function players() { var v = $('f-players').value.trim(); return v === '' ? NaN : Number(v); }
   function playersProblem() {
+    if (form.kind === 'package') return form.pack ? E.sizeProblem(form.pack, players()) : '';
     if (form.kind !== 'escape') return trap.playersProblem(item(form.kind), players());
     var r = roomNo(form.room);
     return r ? esc.playersProblem(r, players()) : '';
@@ -772,8 +901,10 @@
     if (form.kind === 'escape') {
       r = roomNo(form.room);
       got = r ? esc.book(T, r, form.date, form.start, players(), team, clock, escapes) : { problem: 'This room is no longer in the building.' };
+    } else if (form.kind === 'package') {
+      got = E.book(form.pack, form.date, form.start, players(), team, clock, set(), others, playOf, T);
     } else {
-      got = trap.book(item(form.kind), dayOf(form.date), { date: form.date, start: form.start, unit: Number($('f-unit').value), players: players(), team: team }, clock, others, T);
+      got = trap.book(item(form.kind), dayOf(form.date), { date: form.date, start: form.start, unit: Number($('f-unit').value), players: players(), team: team, adults: $('f-adults').checked }, clock, others, T);
     }
     if (got.problem) { setError(got.problem); $('f-players').focus(); return; }
     if (!saveBookings(form.kind, function (list) { return list.concat(got.booking); })) {
@@ -816,13 +947,25 @@
     draw();
   }
 
+  // The birthday packages and the leagues get a tab each beside the attractions.
+  function withExtras(list, venue) {
+    var party = list.filter(function (i) { return i.kind === 'party'; })[0], packs = party && venue.attractions.party.packages;
+    function tabOf(kind, name, ready) { return { kind: kind, name: name, sign: '', floor: party ? party.floor : '', floorName: kind === 'package' && party ? party.floorName : '', ready: ready, rule: null }; }
+    if (Array.isArray(packs) && packs.length) list = list.concat(tabOf('package', 'Birthdays', party.ready));
+    return venue.leagues ? list.concat(tabOf('league', 'Leagues', true)) : list;
+  }
+
   function start(got) {
-    H = trap.readHours(got[0].data); items = trap.readVenue(got[1].data); opens = trap.readOpens(got[1].data); floors = trap.readFloors(got[1].data, items);
+    H = trap.readHours(got[0].data); items = withExtras(trap.readVenue(got[1].data), got[1].data); opens = trap.readOpens(got[1].data); floors = trap.readFloors(got[1].data, items);
     roomsFile = got[2].data; complexFile = got[3].data; T = esc.timetable(got[4].data);
     T.hours = dayOf; T.isOpen = openOn; roster = got[5].data; layoutNames = trap.readLayoutNames(got[6].data);
     files = { hours: got[0].data, venue: got[1].data, rooms: roomsFile, complex: complexFile, escape: got[4].data, roster: roster };
     // A game that says when it opens has its own list of the day too: use it, or go on with ours.
     if (!got[1].saved && opens !== undefined) import(GAME_DAY).then(function (m) { if (typeof m.daySchedule === 'function') { gameDay = m.daySchedule; draw(); } }).catch(function () { /* ours */ });
+    if (!got[1].saved) GameFiles.modules({ hours: 'trapdoor/hours.js', bookings: 'trapdoor/bookings.js', packages: 'trapdoor/extras/packages.js', leagues: 'trapdoor/extras/leagues.js' }).then(function (M) {
+      try { E = extra.make(M, files.venue, files.hours); } catch (e) { E = null; }
+      if (E) draw();
+    });
     refresh();
     view = CalendarView.make({
       grid: $('cal-grid'), title: $('cal-title'), prev: $('cal-prev'), next: $('cal-next'), todayBtn: $('cal-today'),

@@ -18,5 +18,15 @@
     var live = local ? Promise.reject() : getJson(GAME + file).then(function (d) { return { data: check(d), saved: false }; });
     return live.catch(function () { return getJson('data/' + name).then(function (d) { return { data: check(d), saved: true }; }); });
   }
-  root.GameFiles = { load: load };
+  // The game's own modules ({ hours: 'trapdoor/hours.js', … }): resolves to { hours: <module>, … }, or null.
+  function modules(files) {
+    if (local) return Promise.resolve(null);
+    var names = Object.keys(files);
+    return Promise.all(names.map(function (n) { return import(GAME + files[n]); })).then(function (all) {
+      var out = {};
+      names.forEach(function (n, i) { out[n] = all[i]; });
+      return out;
+    }).catch(function () { return null; });
+  }
+  root.GameFiles = { load: load, modules: modules };
 })(this);

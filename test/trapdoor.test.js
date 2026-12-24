@@ -21,12 +21,16 @@ var ALL_READY = copy(VENUE);
 Object.keys(ALL_READY.attractions).forEach(function (k) { ALL_READY.attractions[k].ready = true; });
 var ITEMS = trap.readVenue(ALL_READY);
 function item(kind, list) { return (list || ITEMS).filter(function (i) { return i.kind === kind; })[0]; }
-var WEEKDAY = trap.dayOf(H, '2026-12-16', []), WEEKEND = trap.dayOf(H, '2026-12-19', []);
+// WEEKDAY: a weekday he opened for the full day, 10 am to 8 pm; EVENING: an ordinary one.
+var FULL = ['2026-12-15 full', '2026-12-16 full', '2027-01-06 full'];
+var WEEKDAY = trap.dayOf(H, '2026-12-16', FULL), EVENING = trap.dayOf(H, '2026-12-16', []), WEEKEND = trap.dayOf(H, '2026-12-19', []);
 function at(date, hhmm) { return { date: date, min: esc.toMin(hhmm) }; }
 
 /* ---------- what kind of day, and its hours ---------- */
-test('weekday 10 am to 8 pm, weekend 8 am to 11 pm, in 12-hour words', function () {
-  eq(WEEKDAY, { open: 600, close: 1200, kind: 'weekday', holiday: null });
+test('weekday 4 pm to 9 pm, a full one 10 am to 8 pm, weekend 8 am to 11 pm, in 12-hour words', function () {
+  eq(EVENING, { open: 960, close: 1260, kind: 'weekday', holiday: null });
+  assert.strictEqual(trap.hoursWords(EVENING), '4:00 pm to 9:00 pm');
+  eq(WEEKDAY, { open: 600, close: 1200, kind: 'full', holiday: null });
   eq(WEEKEND, { open: 480, close: 1380, kind: 'weekend', holiday: null });
   assert.strictEqual(trap.hoursWords(WEEKDAY), '10:00 am to 8:00 pm');
   assert.strictEqual(trap.hoursWords(WEEKEND), '8:00 am to 11:00 pm');
@@ -78,6 +82,20 @@ test('weekends, holiday weeks and days gone by do not switch', function () {
   assert.ok(/over/.test(trap.toggleDay(H, '2026-12-16', [], '2026-12-23').problem));
   assert.ok(trap.toggleDay(H, '2027-01-06', [], '2027-01-06').on);   // today does
 });
+test('a full day and the long hours are two choices for one weekday: the last one counts, the same again takes it off', function () {
+  var a = trap.toggleDay(H, '2027-01-06', [], '2026-12-23', true);
+  eq(a, { list: ['2027-01-06 full'], on: true }); assert.strictEqual(trap.dayOf(H, '2027-01-06', a.list).kind, 'full');
+  var b = trap.toggleDay(H, '2027-01-06', a.list, '2026-12-23', false);
+  eq(b, { list: ['2027-01-06'], on: true }); assert.strictEqual(trap.dayOf(H, '2027-01-06', b.list).kind, 'extended');
+  eq(trap.toggleDay(H, '2027-01-06', b.list, '2026-12-23', true).list, ['2027-01-06 full']);
+  eq(trap.toggleDay(H, '2027-01-06', a.list, '2026-12-23', true), { list: [], on: false });
+  assert.ok(trap.toggleDay(H, '2027-01-09', [], '2026-12-23', true).problem);
+  assert.strictEqual(trap.dayOf(H, '2027-01-06', ['2027-01-06', '2027-01-06 full']).kind, 'extended');   // both written: the longer, as in the game
+});
+test('the "full" mark is read, spelt exactly; a kart day never carries one', function () {
+  var text = '["2027-01-06 full","2027-01-12","2027-01-07 Full","2027-02-30 full","2027-01-08  full"]';
+  eq(trap.readExtended(text, 400, true), ['2027-01-06 full', '2027-01-12']); eq(trap.readExtended(text, 400), ['2027-01-12']);
+});
 test('no more days than the game keeps', function () {
   var few = Object.assign({}, H, { max: 1 });
   assert.ok(trap.toggleDay(few, '2027-01-06', ['2027-01-12'], '2026-12-23').problem);
@@ -94,8 +112,11 @@ test('undo puts back exactly what changed and leaves other changes alone', funct
 });
 
 /* ---------- the escape rooms follow the day ---------- */
-T.hours = function (date) { return trap.dayOf(H, date, ['2027-01-06']); };
-test('escape rooms on a weekday: from 10 am, the last game over by 8 pm', function () {
+T.hours = function (date) { return trap.dayOf(H, date, ['2027-01-06', '2026-12-15 full', '2026-12-16 full']); };
+test('escape rooms on an ordinary weekday: from 4 pm, the last game over by 9 pm', function () {
+  eq(esc.startsFor(T, 1, '2027-01-05'), ['16:00', '17:15', '18:30', '19:45']); eq(esc.startsFor(T, 5, '2027-01-05'), ['17:00', '18:15', '19:30']);
+});
+test('escape rooms on a full weekday: from 10 am, the last game over by 8 pm', function () {
   eq(esc.startsFor(T, 1, '2026-12-16'), ['10:00', '11:15', '12:30', '13:45', '15:00', '16:15', '17:30', '18:45']);
   eq(esc.startsFor(T, 5, '2026-12-16'), ['11:00', '12:15', '13:30', '14:45', '16:00', '17:15', '18:30']);
 });
@@ -113,7 +134,7 @@ test('a booking is taken or refused by that day\'s own games', function () {
 /* ---------- lanes, matches, tee times, party rooms ---------- */
 test('the game\'s attractions, in order, with ready as the game says', function () {
   var v = trap.readVenue(VENUE);
-  eq(v.map(function (i) { return i.kind; }), ['escape', 'bowling', 'arcade', 'lasertag', 'minigolf', 'karts', 'party']);
+  eq(v.map(function (i) { return i.kind; }), ['escape', 'bowling', 'arcade', 'axe', 'lasertag', 'minigolf', 'karts', 'climb', 'vr', 'party']);
   v.forEach(function (i) { assert.strictEqual(i.ready, VENUE.attractions[i.kind].ready, i.kind); });
   assert.strictEqual(item('bowling', v).floorName, '4th floor');
 });
@@ -139,6 +160,25 @@ test('the arcade is walk-in: nothing to book', function () {
   assert.strictEqual(a.rule.units, 0); assert.strictEqual(a.rule.walkIn, true); eq(trap.startsFor(a.rule, WEEKDAY), []);
 });
 
+test('nothing starts before 4 pm or runs past 9 pm on an ordinary weekday', function () {
+  ITEMS.forEach(function (it) {
+    if (!it.rule || !it.rule.units) return;
+    var s = trap.startsFor(it.rule, EVENING).map(esc.toMin);
+    assert.ok(s.length, it.kind); s.forEach(function (m) { assert.ok(m >= 960 && m + it.rule.play <= 1260, it.kind + ' ' + m); });
+  });
+});
+test('axes and darts: twelve lanes every half hour, six for grown-ups only, numbered as on the floor', function () {
+  var r = item('axe').rule, s = trap.startsFor(r, EVENING);
+  eq([s[0], s[1], s[s.length - 1], r.min, r.max, r.play], ['16:00', '16:30', '20:30', 2, 6, 30]); assert.strictEqual(trap.unitsAt(r, EVENING, '16:30').length, 12);
+  eq([0, 5, 6, 11].map(function (u) { return trap.adultsOnly(r, u); }), [true, true, false, false]);
+  eq([0, 5, 6, 11].map(function (u) { return trap.unitName(r, u); }), ['Axe lane 1', 'Axe lane 6', 'Darts lane 7', 'Darts lane 12']);
+});
+test('climbing: a session every 45 minutes, 12 on the wall, 1.10 m for the ropes; virtual reality: six bays every 20', function () {
+  var c = item('climb').rule, v = item('vr').rule;
+  eq(trap.startsFor(c, EVENING), ['16:00', '16:45', '17:30', '18:15', '19:00', '19:45']); eq([c.max, c.capacity, c.minHeight, c.units], [6, 12, 1.1, 1]);
+  eq([v.units, v.play, v.max], [6, 20, 4]); assert.strictEqual(trap.startsFor(v, EVENING).pop(), '20:40');
+});
+
 /* ---------- booking them ---------- */
 var D = '2026-12-16', TEN = at(D, '10:00');
 function want(o) { return Object.assign({ date: D, start: '15:00', unit: 2, players: 4, team: '' }, o); }
@@ -153,6 +193,17 @@ test('too few or too many people is refused, both ends are fine', function () {
     assert.strictEqual(p(x[1]), undefined, x[0]); assert.strictEqual(p(x[2]), undefined, x[0]);
     assert.ok(p(x[1] - 1), x[0]); assert.ok(p(x[2] + 1), x[0]); assert.ok(p(NaN)); assert.ok(p(1.5));
   });
+});
+test('an axe lane is refused unless they say everybody is grown up; darts never ask', function () {
+  assert.ok(/grown-ups/.test(tryBook('axe', { unit: 2 }).problem)); assert.ok(tryBook('axe', { unit: 2, adults: true }).booking);
+  var d = tryBook('axe', { unit: 8 }).booking; eq([d.kind, d.unit, d.adults], ['axe', 8, undefined]);
+});
+test('a lane or a session kept for a league or his own party cannot be booked', function () {
+  var day = Object.assign({ holds: [{ kind: 'bowling', unit: 2, from: 15.5 * 3600, to: 17 * 3600 }, { kind: 'climb', unit: null, from: 55000, to: 55600 }] }, WEEKDAY), it = item('bowling');
+  var s = trap.slotsFor(it, day, D, TEN, [], T), three = s.filter(function (x) { return x.start === '15:00'; })[0], two = s.filter(function (x) { return x.start === '14:00'; })[0];
+  eq([three.free.indexOf(2), three.kept, two.free.indexOf(2) >= 0, two.kept], [-1, true, true, false]);
+  assert.ok(/taken/.test(trap.book(it, day, want({}), TEN, [], T).problem)); assert.strictEqual(trap.fits(it, day, want({})), false);
+  assert.strictEqual(trap.slotsFor(item('climb'), day, D, TEN, [], T).filter(function (x) { return !x.free.length; }).length, 1);
 });
 test('the booking window: two days ahead, until an hour before', function () {
   assert.ok(tryBook('bowling', {}, at(D, '14:00')).booking);
@@ -205,8 +256,8 @@ test('a heat that ends part of the way through a minute is shown to the minute',
   assert.strictEqual(item('karts').rule.play, VENUE.attractions.karts.book.heatMinutes); assert.strictEqual(trap.clock(495 + 10.3), '8:25 am'); assert.strictEqual(trap.clock(719.8), '12:00 pm');
 });
 test('extended hours do not start the karts, and a kart day keeps its hours', function () {
-  var x = trap.dayOf(H, KDAY, [KDAY], []), k = trap.dayOf(H, KDAY, [], [KDAY]);
-  eq([x.kind, x.karts], ['extended', false]); eq([k.kind, k.open, k.close, k.karts], ['weekday', 600, 1200, true]);
+  var x = trap.dayOf(H, KDAY, [KDAY], []), k = trap.dayOf(H, KDAY, FULL, [KDAY]);
+  eq([x.kind, x.karts], ['extended', false]); eq([k.kind, k.open, k.close, k.karts], ['full', 600, 1200, true]);
 });
 test('marking a kart day on and off; weekends, holiday weeks and days gone by do not switch', function () {
   eq(trap.toggleKartDay(H, KDAY, ['2027-01-12'], '2026-12-23'), { list: [KDAY, '2027-01-12'], on: true });
@@ -221,7 +272,7 @@ test('the next kart day: the coming weekend or a marked day before it, never bef
   eq(trap.nextKartDay(H, '2027-01-04', [], '2027-01-10'), '2027-01-10'); eq(trap.nextKartDay(H, '2027-01-04', [], null), null);
 });
 test('karts are booked only on a day they run', function () {
-  var it = item('karts'), on = trap.dayOf(H, KDAY, [], [KDAY]), off = trap.dayOf(H, KDAY, [], []), w = { date: KDAY, start: '15:15', unit: 0, players: 2 };
+  var it = item('karts'), on = trap.dayOf(H, KDAY, FULL, [KDAY]), off = trap.dayOf(H, KDAY, [], []), w = { date: KDAY, start: '15:15', unit: 0, players: 2 };
   var b = trap.book(it, on, w, at(KDAY, '10:00'), [], T).booking;
   assert.strictEqual(b.kind, 'karts'); eq(trap.readBookings(JSON.stringify([b])), [b]);
   assert.ok(/do not run/.test(trap.book(it, off, w, at(KDAY, '10:00'), [], T).problem));
@@ -229,7 +280,7 @@ test('karts are booked only on a day they run', function () {
 });
 
 test('kart sessions: gas and electric turn about, open track is not booked', function () {
-  var it = item('karts'), r = it.rule, on = trap.dayOf(H, KDAY, [], [KDAY]), s = trap.startsFor(r, on);
+  var it = item('karts'), r = it.rule, on = trap.dayOf(H, KDAY, FULL, [KDAY]), s = trap.startsFor(r, on);
   eq([s[0], s[1], s[s.length - 1]], ['10:15', '10:30', '19:30']);
   eq(s.slice(0, 5).map(function (x) { return trap.typeAt(r, on, x); }), ['gas', 'electric', 'gas', 'open', 'electric']);
   eq(s.slice(0, 4).map(function (x) { return trap.unitsAt(r, on, x); }), [[0], [0], [0], []]);
@@ -307,12 +358,12 @@ function game(name) { return path.join(GAME, 'assets', name); }
 function load(name) { return import(require('url').pathToFileURL(path.resolve(game(name))).href); }
 function json(name) { return JSON.parse(fs.readFileSync(game(name), 'utf8')); }
 if (GAME) {
-  var EXT = ['2026-12-16', '2027-01-06', '2027-03-09', '2028-02-29', '2027-01-09'];
+  var EXT = ['2026-12-16', '2027-01-05 full', '2027-01-06', '2027-01-13 full', '2027-01-23 full', '2027-03-09', '2028-02-29', '2027-01-09'];
   test('GAME: every day of 2026 to 2032 has the hours the game gives it', async function () {
     var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), h = trap.readHours(json('trapdoor/hours.json')), ext = new Set(EXT);
     for (var d = '2026-01-01', n = 0; d < '2033-01-01'; d = dates.addDays(d, 1), n++) {
       var a = trap.dayOf(h, d, EXT), b = G.day(d, ext);
-      eq([a.open, a.close, a.holiday, a.kind === 'extended'], [b.open, b.close, b.holiday, b.why === 'extended hours'], d);
+      eq([a.open, a.close, a.holiday, a.kind === 'extended', a.kind === 'full'], [b.open, b.close, b.holiday, b.why === 'extended hours', b.full], d);
       assert.strictEqual(trap.hoursWords(a), G.words(d, ext));
     }
     assert.ok(n > 2500);
@@ -321,7 +372,7 @@ if (GAME) {
     var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), S = json('escape-rooms/schedule.json'), ext = new Set(EXT);
     var TT = (await load('escape-rooms/timetable.js')).makeTimetable(S, null, function (d) { return G.day(d, ext); }), t = esc.timetable(S);
     t.hours = function (d) { return trap.dayOf(trap.readHours(json('trapdoor/hours.json')), d, EXT); };
-    ['2026-12-15', '2026-12-16', '2026-12-19', '2026-12-23', '2027-01-01', '2027-01-06', '2027-01-09'].forEach(function (d) {
+    ['2026-12-15', '2026-12-16', '2026-12-19', '2026-12-23', '2027-01-01', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-09'].forEach(function (d) {
       for (var n = 1; n <= 10; n++) {
         var theirs = []; for (var k = 0; k < TT.slots(n, d); k++) theirs.push(esc.toTime(TT.start(n, k, d)));
         eq(esc.startsFor(t, n, d), theirs, d + ' room ' + n);
@@ -336,7 +387,7 @@ if (GAME) {
   });
   test('GAME: every lane, match and tee time its visitors get is on offer here', async function () {
     var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), V = json('trapdoor/venue.json');
-    var kinds = ['bowling', 'lasertag', 'minigolf'], C = (await load('trapdoor/crowd.js')).makeCrowd(V, G, { open: kinds.concat('arcade', 'escape') });
+    var kinds = ['bowling', 'axe', 'lasertag', 'minigolf', 'climb'], C = (await load('trapdoor/crowd.js')).makeCrowd(V, G, { open: kinds.concat('arcade', 'escape') });
     var f = copy(V); kinds.forEach(function (k) { f.attractions[k].ready = true; });
     var its = trap.readVenue(f), h = trap.readHours(json('trapdoor/hours.json'));
     ['2026-12-16', '2026-12-19', '2026-12-23'].forEach(function (d) {
@@ -355,7 +406,7 @@ if (GAME) {
       if (!it.rule || !it.rule.units) return;
       var b = V.attractions[it.kind].book;
       assert.strictEqual(it.rule.play, B.lasts(it.kind, b), it.kind);
-      [[600, 1200], [480, 1380], [570, 1215], [495, 1405]].forEach(function (h) {
+      [[600, 1200], [960, 1260], [480, 1380], [570, 1215], [495, 1405]].forEach(function (h) {
         var q = { open: h[0], close: h[1] }, starts = trap.startsFor(it.rule, q);
         for (var u = 0; u < it.rule.units; u++) eq(starts.filter(function (s) { return it.kind === 'karts' || trap.unitsAt(it.rule, q, s).indexOf(u) >= 0; }).map(esc.toMin), B.startsOf(it.kind, b, q, u), it.kind + ' ' + u + ' ' + h);
         if (it.kind === 'karts') starts.forEach(function (s) { assert.strictEqual(trap.typeAt(it.rule, q, s), B.kartType(b, q, esc.toMin(s))); });
@@ -371,7 +422,7 @@ if (GAME) {
       ['2027-01-06', '2027-01-09'].forEach(function (d) {
         var day = trap.dayOf(H, d, [], ['2027-01-06']), made = [];
         trap.startsFor(it.rule, day).forEach(function (s) { trap.unitsAt(it.rule, day, s).forEach(function (u) {
-          made.push(trap.book(it, day, { date: d, start: s, unit: u, players: it.rule.max, team: 'Foxes' }, at(dates.addDays(d, -1), '09:00'), [], T).booking);
+          made.push(trap.book(it, day, { date: d, start: s, unit: u, players: it.rule.max, team: 'Foxes', adults: true }, at(dates.addDays(d, -1), '09:00'), [], T).booking);
         }); });
         var got = B.bookedOn(JSON.stringify(made), d, day, V);
         assert.ok(made.length); eq([got.bad, got.ok.length], [0, made.length], it.kind); n += made.length;
@@ -396,6 +447,7 @@ if (GAME) {
     Object.keys(HOURS).forEach(function (k) { eq(HOURS[k], h[k], k); });
     Object.keys(VENUE.attractions).forEach(function (k) { eq(VENUE.attractions[k].book, v.attractions[k].book, k); eq(VENUE.attractions[k].ready, v.attractions[k].ready, k); });
     eq(data('site.json').layouts.list, json('trapdoor/karts/site.json').layouts.list);
+    eq(VENUE.leagues, v.leagues); eq(VENUE.attractions.party.packages, v.attractions.party.packages);
     eq(VENUE.opens, v.opens); eq(VENUE.attractions.karts.routines, v.attractions.karts.routines); eq(data('roster.json').roles, json('trapdoor/staff/roster.json').roles);
   });
 }

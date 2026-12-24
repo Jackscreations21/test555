@@ -1,6 +1,7 @@
 /* Theater schedule page.
    Reads access.json (optional PIN gate, pin-gate.js) and schedule.json (the schedule, checked by
-   schedule-core.js, which edit.html shares),
+   schedule-core.js, which edit.html shares), and other-shows.json (what plays at the other theatres, by
+   the rules in shows-core.js: only drawn on the calendar and named in the list),
    works out each performance's day sheet, and keeps a live countdown.
    Plain JavaScript, no dependencies. See SCHEMA.md for the data rules. */
 (function () {
@@ -255,6 +256,16 @@
     $('past-title').textContent = 'Past performances (' + nPast + ')';
     $('tz-note').textContent = 'Theater time is ' + S.timezone.replace(/_/g, ' ') +
       (sameZone ? ', the same as yours.' : '. Your times are shown in ' + visitorTz.replace(/_/g, ' ') + '.');
+    var also = $('also');
+    also.textContent = '';
+    others.forEach(function (s) {
+      var c = el('article', 'perf perf-other');
+      c.appendChild(el('h3', null, s.title));
+      c.appendChild(el('p', 'curtain-line', s.theater));
+      c.appendChild(el('p', 'local-line', ShowsCore.words(s)));
+      also.appendChild(c);
+    });
+    $('also-wrap').hidden = !others.length;
     renderNow(now);
     renderCalendar(now);
   }
@@ -265,6 +276,7 @@
   var calView = null;
   var byDay = {};        // "YYYY-MM-DD" (theatre's date) -> sheets that day, soonest first
   var lastNow = 0;
+  var others = [];       // the shows at the other theatres
   var picked = null;     // id of the chip that was clicked, to highlight its card
 
   function theatreToday() { return cal.todayIn(S.timezone, Date.now()); }
@@ -281,10 +293,15 @@
   $('view-cal').addEventListener('click', function () { setView('calendar'); });
   $('view-list').addEventListener('click', function () { setView('list'); });
 
+  function startOf(p) { return wallToInstant(p.date, p.curtain, S.timezone); }
+  function endOf(p) { return startOf(p) + (p.show.running_minutes || 150) * MIN; }
+
   function calShows(date) {
     return (byDay[date] || []).map(function (x) {
       return { id: x.p.id, curtain: x.p.curtain, past: x.end <= lastNow, example: x.p.example === true };
-    });
+    }).concat(ShowsCore.on(others, date).map(function (p) {
+      return { id: p.id, curtain: p.curtain, past: endOf(p) <= lastNow, show: p.show.title };
+    }));
   }
 
   function renderCalendar(now) {
@@ -296,17 +313,31 @@
     renderDetail(now);
   }
 
+  // One performance at another theatre: when and where, without a day sheet.
+  function otherCard(p, now) {
+    var s = p.show, t = startOf(p), kind = cal.kindOf(p.curtain), card = el('article', 'perf perf-other' + (endOf(p) <= now ? ' is-over' : '') + (p.id === picked ? ' is-picked' : ''));
+    var h = el('h3', null, s.title + ' · ' + cal.clock12(p.curtain));
+    h.id = 'day-' + p.id;
+    card.setAttribute('aria-labelledby', h.id);
+    card.dataset.show = p.id;
+    card.appendChild(h);
+    card.appendChild(el('p', 'curtain-line', s.theater + ' · ' + (p.date === s.opens ? 'Opening night' : kind === 'matinee' ? 'Matinee' : 'Evening')));
+    card.appendChild(el('p', 'local-line', 'Doors ' + clock(t - (s.doors_minutes_before || 30) * MIN, S.timezone) + ', over at about ' + clock(endOf(p), S.timezone) + '.'));
+    return card;
+  }
+
   function renderDetail(now) {
     var box = $('cal-detail');
     box.textContent = '';
     var day = calView.getOpen();
     if (!day) { box.appendChild(el('p', 'empty', 'Pick a day on the calendar to see its day sheet.')); return; }
-    var list = byDay[day] || [];
+    var list = byDay[day] || [], away = ShowsCore.on(others, day);
     var h = el('h3', 'cal-detail-title', cal.dayLabel(day, { long: true }));
     h.id = 'cal-detail-title';
     box.appendChild(h);
     if (!list.length) {
-      box.appendChild(el('p', 'cal-dark', 'No show this day. The theater is dark.'));
+      box.appendChild(el('p', 'cal-dark', away.length ? S.show.title + ': no show this day.' : 'No show this day. The theater is dark.'));
+      away.forEach(function (p) { box.appendChild(otherCard(p, now)); });
       var next = sheets.filter(function (x) { return x.p.date > day; })[0];
       if (next) {
         var b = el('button', 'btn plain small', 'Next show: ' + cal.dayLabel(next.p.date) + ', ' + cal.clock12(next.p.curtain));
@@ -316,7 +347,7 @@
       }
       return;
     }
-    box.appendChild(el('p', 'cal-detail-sub', list.length === 1 ? 'One show' : list.length + ' shows'));
+    box.appendChild(el('p', 'cal-detail-sub', (away.length ? S.show.title + ' at ' + S.theater + ': ' : '') + (list.length === 1 ? 'One show' : list.length + ' shows')));
     list.forEach(function (x) {
       var kind = cal.kindOf(x.p.curtain);
       var card = perfCard(x, now, { idPrefix: 'day-', heading: cal.clock12(x.p.curtain) + ' · ' + (kind === 'matinee' ? 'Matinee' : 'Evening') });
@@ -326,6 +357,7 @@
       card.dataset.show = x.p.id;
       box.appendChild(card);
     });
+    away.forEach(function (p) { box.appendChild(otherCard(p, now)); });
   }
 
   function openDay(date, showId, moveFocus) {
@@ -334,7 +366,7 @@
     var m = cal.monthOf(date), s = calView.shown();
     if (m.y !== s.y || m.m !== s.m) calView.goTo(date);
     renderCalendar(Date.now());
-    var n = (byDay[date] || []).length;
+    var n = (byDay[date] || []).length + ShowsCore.on(others, date).length;
     $('cal-status').textContent = cal.dayLabel(date, { long: true }) + ': ' + (n ? n + (n === 1 ? ' show' : ' shows') + ', day sheet below' : 'no show');
     var box = $('cal-detail');
     var target = picked ? box.querySelector('[data-show="' + CSS.escape(picked) + '"]') : null;
@@ -398,6 +430,12 @@
     $('show-title').textContent = S.show.title;
     $('venue').textContent = S.theater;
     $('example-note').hidden = !v.good.some(function (p) { return p.example === true; });
+    others.forEach(function (s) {
+      var k = el('span', 'chip chip-other');
+      k.appendChild(el('b', null, s.title));
+      k.appendChild(el('span', 'chip-word', s.theater));
+      $('cal-key').insertBefore(k, $('cal-key').lastElementChild);
+    });
     $('status').hidden = true;
     $('content').hidden = false;
     setupCalendar();
@@ -408,8 +446,11 @@
 
   loadJson('access.json')
     .then(gate)
-    .then(function () { return loadJson('schedule.json'); })
-    .then(start)
+    .then(function () {
+      // Without the other theatres' file the page still shows its own schedule.
+      return Promise.all([loadJson('schedule.json'), loadJson('other-shows.json').catch(function () { return null; })]);
+    })
+    .then(function (got) { others = ShowsCore.readShows(got[1]); start(got[0]); })
     .catch(function (e) {
       showError('The schedule could not be opened', [e && e.message ? e.message : String(e)], true);
     });

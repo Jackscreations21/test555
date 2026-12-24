@@ -1,6 +1,6 @@
 /* The Trapdoor's rules: what hours the building keeps on a day and why, the extra days with extended
    hours, the days the go-karts run, whether the building has opened at all yet, and what can be
-   booked (lanes, matches, tee times, party rooms, kart sessions) from each attraction's booking rule. The escape rooms' own rules are in escape-core.js.
+   booked (lanes, matches, tee times, party rooms, kart and climbing sessions) from each attraction's booking rule. The escape rooms' own rules are in escape-core.js.
    Shared by trapdoor.html (trapdoor.js) and test/trapdoor.test.js. No DOM, no storage, no clock.
 
    The hours come from the game's hours.json and the booking rules from its venue.json; nothing here
@@ -34,7 +34,7 @@
     if (!wd || !we) return null;
     var x = isObj(file.extended) ? file.extended : {};
     return {
-      weekday: wd, weekend: we,
+      weekday: wd, weekend: we, full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
       weekendDays: Array.isArray(file.weekendDays) ? file.weekendDays : [6, 0],
       holidayWeeks: Array.isArray(file.holidayWeeks) ? file.holidayWeeks.filter(isObj) : [],
       key: typeof x.key === 'string' && x.key ? x.key : 'midtown.trapdoor.extended',
@@ -80,13 +80,14 @@
   }
 
   /* What a day is: { open, close, kind, holiday }, and karts (do they run?) when kartDays is given.
-       kind   'holiday', 'weekend', 'extended' (a weekday on the extended list) or 'weekday'
-     All but 'weekday' keep the weekend hours. */
+       kind   'holiday', 'weekend', 'extended' or 'full' (weekdays on his list: "2027-01-06" keeps the
+              weekend hours, "2027-01-06 full" a full weekday's) or 'weekday' */
+  var FULL = ' full';
   function dayOf(H, date, extended, kartDays) {
     var h = holidayOf(H, date);
     var kind = h ? 'holiday' : H.weekendDays.indexOf(cal.weekday(date)) >= 0 ? 'weekend' :
-      extended.indexOf(date) >= 0 ? 'extended' : 'weekday';
-    var q = kind === 'weekday' ? H.weekday : H.weekend;
+      extended.indexOf(date) >= 0 ? 'extended' : H.full && extended.indexOf(date + FULL) >= 0 ? 'full' : 'weekday';
+    var q = kind === 'weekday' ? H.weekday : kind === 'full' ? H.full : H.weekend;
     var day = { open: q.open, close: q.close, kind: kind, holiday: h };
     if (kartDays) day.karts = kartsRun(H, date, kartDays);
     return day;
@@ -203,25 +204,31 @@
   function hoursWords(q) { return clock(q.open) + ' to ' + clock(q.close); }
 
   /* ---------- the extended days ---------- */
-  // The usable days in the saved text, in order, each once; [] if it is missing or damaged.
-  function readExtended(text, max) {
+  // The usable days in the saved text, in order, each once; [] if it is missing or damaged. With full,
+  // "YYYY-MM-DD full" counts too.
+  function readExtended(text, max, full) {
     var list;
     try { list = JSON.parse(text); } catch (e) { list = null; }
-    return tidy((Array.isArray(list) ? list : []).slice(0, max).filter(dates.isRealDate));
+    return tidy((Array.isArray(list) ? list : []).slice(0, max).filter(function (d) {
+      return dates.isRealDate(d) || (full && typeof d === 'string' && d.length === 15 && d.slice(10) === FULL && dates.isRealDate(d.slice(0, 10)));
+    }));
   }
   function tidy(list) { return list.slice().sort().filter(function (d, i, a) { return !i || a[i - 1] !== d; }); }
 
-  /* Switches one day between its normal hours and extended ones.
+  /* Gives a weekday other hours, or with the same choice again its normal ones back.
+       full   true for a full weekday's hours, false for the weekend's
      Returns { problem } (nothing changes) or { list, on }. */
-  function toggleDay(H, date, extended, today) {
-    var day = dayOf(H, date, extended), label = cal.dayLabel(date, { long: true });
+  function toggleDay(H, date, extended, today, full) {
+    var day = dayOf(H, date, extended), label = cal.dayLabel(date, { long: true }), entry = full ? date + FULL : date;
     if (day.kind === 'holiday') return { problem: label + ' is in a holiday week (' + day.holiday + '), so it has the long hours already.' };
     if (day.kind === 'weekend') return { problem: label + ' is a weekend day, so it has the long hours already.' };
     if (date < today) return { problem: label + ' is over, so its hours stay as they were.' };
-    return switchIn(extended, date, H.max) || { problem: 'That is as many extended days as the game can keep (' + H.max + ').' };
+    var others = extended.filter(function (d) { return d.slice(0, 10) !== date; });
+    if (day.kind === (full ? 'full' : 'extended')) return { list: others, on: false };
+    return others.length >= H.max ? { problem: 'That is as many extended days as the game can keep (' + H.max + ').' } : { list: tidy(others.concat(entry)), on: true };
   }
   // Two lists → what changed, so that an undo leaves changes made elsewhere alone.
-  function difference(before, after) {
+  function difference(before, after) {   // (works on any list of words)
     function not(a, b) { return a.filter(function (d) { return b.indexOf(d) < 0; }); }
     return { added: not(after, before), removed: not(before, after) };
   }
@@ -230,7 +237,7 @@
   }
 
   /* ---------- the attractions ---------- */
-  var KINDS = ['escape', 'bowling', 'arcade', 'lasertag', 'minigolf', 'karts', 'party'];
+  var KINDS = ['escape', 'bowling', 'arcade', 'axe', 'lasertag', 'minigolf', 'karts', 'climb', 'vr', 'party'];
   // The building's levels from the top down, then outside: [{ id, name }].
   function readFloors(file, items) {
     var list = levels(file, 'floors').sort(function (a, b) { return (b.level || 0) - (a.level || 0); }).concat(levels(file, 'outdoor'))
@@ -252,7 +259,8 @@
 
   /* venue.json → the things to do, in KINDS order, or null if it is not usable:
        { kind, name, sign, floor, floorName, ready, rule }, with rule null for the escape rooms and
-       { unit, units, stagger, min, max, need, every, play, tidy, slot, first, last, pattern, walkIn, capacity, stay, ahead, cutoff }
+       { unit, units, stagger, min, max, need, every, play, tidy, slot, first, last, pattern, walkIn, capacity, stay,
+         groups, adults, minHeight, ahead, cutoff }
        units 0: nothing to book (the arcade). ahead and cutoff are null where the file leaves them out. */
   function readVenue(file) {
     if (!isObj(file) || !isObj(file.attractions)) return null;
@@ -278,9 +286,16 @@
       pattern: Array.isArray(b.pattern) && b.pattern.length ? b.pattern : null,
       walkIn: b.walkIn === true, capacity: whole(b.capacity, 1, 0),
       stay: Array.isArray(b.stayMinutes) && isWhole(b.stayMinutes[0], 1) && isWhole(b.stayMinutes[1], 1) ? b.stayMinutes : null,
+      groups: isObj(b.kinds) ? Object.keys(b.kinds).filter(function (k) { return isRange(b.kinds[k]); }).map(function (k) { return { name: k, from: b.kinds[k][0], to: b.kinds[k][1] }; }) : [],   // (axes and darts share a floor)
+      adults: isRange(b.adultsOnly) ? b.adultsOnly : null, minHeight: b.minHeight > 0 && isFinite(b.minHeight) ? +b.minHeight : 0,
       ahead: whole(b.bookAheadDays, 0, null), cutoff: whole(b.bookCutoffMin, 0, null)
     };
   }
+
+  function isRange(r) { return Array.isArray(r) && isWhole(r[0], 0) && isWhole(r[1], r[0]); }
+  // Is that lane for grown-ups only?
+  function adultsOnly(rule, unit) { return !!rule.adults && unit >= rule.adults[0] && unit <= rule.adults[1]; }
+  function groupOf(rule, unit) { return rule.groups.filter(function (g) { return unit >= g.from && unit <= g.to; })[0] || null; }
 
   // Every start on a day: on the rule's step, counted from the hour the building opens, none before
   // opening and none that would still be going at closing. The karts' first and last sessions have
@@ -307,14 +322,17 @@
     for (var u = turn; u < rule.units; u += rule.stagger) out.push(u);
     return out;
   }
-  // "Lane 3", "Room 1"; '' where there is only one of them.
+  // "Lane 3", "Room 1", "Axe lane 2", "Darts lane 7" (numbered straight through, as on the floor); '' where there is only one of them.
   function unitName(rule, unit) {
+    var g = groupOf(rule, unit);
+    if (g) return typeName(g.name) + ' ' + rule.unit + ' ' + (unit + 1);
     return rule.units > 1 ? rule.unit.charAt(0).toUpperCase() + rule.unit.slice(1) + ' ' + (unit + 1) : '';
   }
 
   /* ---------- bookings ---------- */
   function isBooking(b) {
-    return isObj(b) && typeof b.id === 'string' && !!b.id && KINDS.indexOf(b.kind) > 0 && b.kind !== 'arcade' && isWhole(b.unit, 0) &&
+    var what = isObj(b) && (b.kind === 'package' ? typeof b.package === 'string' && !!b.package : KINDS.indexOf(b.kind) > 0 && b.kind !== 'arcade' && isWhole(b.unit, 0));
+    return !!what && typeof b.id === 'string' && !!b.id &&
       dates.isRealDate(b.date) && esc.isTime(b.start) && isWhole(b.players, 1);
   }
   function readBookings(text) {
@@ -327,12 +345,20 @@
   // The karts, on a day they do not run.
   function shut(it, day) { return it.kind === 'karts' && !day.karts; }
 
-  // Does a booking still have its place on that day (the hours may have changed since)?
-  function fits(it, day, b) {
-    return it.ready && !shut(it, day) && startsFor(it.rule, day).indexOf(b.start) >= 0 && unitsAt(it.rule, day, b.start).indexOf(b.unit) >= 0;
+  // Is that lane or session kept for somebody at that time? day.holds: [{ kind, unit (null: all of it),
+  // from, to }] in seconds after midnight: a league's lanes and heats, and what his own birthday packages use.
+  function held(it, day, unit, start) {
+    var a = toMin(start) * 60, b = a + it.rule.play * 60;
+    return (day.holds || []).some(function (h) { return h.kind === it.kind && (h.unit === null || h.unit === unit) && h.from < b && h.to > a; });
   }
 
-  /* A day at one attraction: [{ start, state, free: [units], mine: [bookings] }], state as in
+  // Does a booking still have its place on that day (the hours may have changed since)?
+  function fits(it, day, b) {
+    return it.ready && !shut(it, day) && startsFor(it.rule, day).indexOf(b.start) >= 0 && unitsAt(it.rule, day, b.start).indexOf(b.unit) >= 0 && !held(it, day, b.unit, b.start);
+  }
+
+  /* A day at one attraction: [{ start, state, free: [units], mine: [bookings], kept }], kept: some of it is
+     held for a league; state as in
      escape-core.js ('soon', 'past', 'early', 'late', 'free').
        win   { bookAheadDays, bookCutoffMin } where the rule has none of its own, and isOpen(date) */
   function slotsFor(it, day, date, now, bookings, win) {
@@ -342,8 +368,9 @@
       return {
         start: start, state: esc.windowOf(windowFor(it.rule, win), date, start, now),
         free: unitsAt(it.rule, day, start).filter(function (u) {
-          return !mine.some(function (b) { return b.unit === u && near(b, { date: date, start: start }, it.rule.slot); });
+          return !held(it, day, u, start) && !mine.some(function (b) { return b.unit === u && near(b, { date: date, start: start }, it.rule.slot); });
         }),
+        kept: unitsAt(it.rule, day, start).some(function (u) { return held(it, day, u, start); }),
         mine: mine.filter(function (b) { return b.start === start; })
       };
     });
@@ -359,7 +386,8 @@
     return '';
   }
 
-  // Checks everything again at the moment of booking. want: { date, start, unit, players, team }.
+  // Checks everything again at the moment of booking. want: { date, start, unit, players, team, adults }
+  // (adults: they are all grown up).
   // Returns { problem } or { booking }.
   function book(it, day, want, now, bookings, win) {
     if (!it.ready) return { problem: it.name + ' is not open yet.' };
@@ -370,7 +398,9 @@
     if (s.state === 'past') return { problem: 'That time has already started.' };
     if (s.state === 'late') return { problem: 'Booking for that time has closed.' };
     if (s.state === 'early') return { problem: 'That day opens for booking on ' + cal.dayLabel(esc.opensOn(windowFor(it.rule, win), want.date), { long: true }) + '.' };
+    if (held(it, day, want.unit, want.start)) return { problem: 'That one is taken: a league, or your birthday party, has it then.' };
     if (s.free.indexOf(want.unit) < 0) return { problem: 'You already have this one.' };
+    if (adultsOnly(it.rule, want.unit) && want.adults !== true) return { problem: 'The axe lanes are for grown-ups only. With children, take a darts lane.' };
     var p = playersProblem(it, want.players);
     if (p) return { problem: p };
     return { booking: {
@@ -379,12 +409,13 @@
     } };
   }
 
-  /* Bookings of every kind in one list, soonest first: [{ kind, id, date, start, minutes, booking }]. */
-  function everything(items, gameMin, escapes, others) {
+  /* Bookings of every kind in one list, soonest first: [{ kind, id, date, start, minutes, booking }].
+     packageMin(b): how long a birthday package is (extras-core.js). */
+  function everything(items, gameMin, escapes, others, packageMin) {
     var play = {};
     items.forEach(function (it) { if (it.rule) play[it.kind] = it.rule.play; });
     return escapes.map(function (b) { return { kind: 'escape', id: b.id, date: b.date, start: b.start, minutes: gameMin, booking: b }; })
-      .concat(others.map(function (b) { return { kind: b.kind, id: b.id, date: b.date, start: b.start, minutes: play[b.kind] || 60, booking: b }; }))
+      .concat(others.map(function (b) { return { kind: b.kind, id: b.id, date: b.date, start: b.start, minutes: b.kind === 'package' ? packageMin && packageMin(b) || 150 : play[b.kind] || 60, booking: b }; }))
       .sort(function (a, b) { var x = a.date + a.start, y = b.date + b.start; return x < y ? -1 : x > y ? 1 : 0; });
   }
   // The ones in that list still going on when something else would be. what: { date, start, minutes, id? }
@@ -403,6 +434,7 @@
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,
     readOpens: readOpens, isOpen: isOpen, opensWords: opensWords, difference: difference, undoChange: undoChange,
     readVenue: readVenue, readFloors: readFloors, shut: shut, startsFor: startsFor, unitsAt: unitsAt, typeAt: typeAt, typeName: typeName, unitName: unitName,
+    adultsOnly: adultsOnly, held: held,
     readBookings: readBookings, fits: fits, slotsFor: slotsFor, windowFor: windowFor, playersProblem: playersProblem, book: book,
     everything: everything, clashes: clashes
   };

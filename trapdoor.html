@@ -50,7 +50,7 @@
             <button type="button" class="seg" id="edit-karts" aria-pressed="false">Karts open</button>
             <button type="button" class="seg" id="edit-track" aria-pressed="false">Track</button>
           </div>
-          <div id="edit-layouts" hidden></div>
+          <div id="edit-layouts"></div>
           <p id="edit-help"></p>
           <p id="edit-said" class="edit-said" role="status"></p>
           <div class="quick">
@@ -64,11 +64,13 @@
           <span class="chip day-weekday"><b>Weekday</b></span>
           <span class="chip day-weekend"><b>Weekend</b></span>
           <span class="chip day-holiday"><b>Holiday week</b></span>
-          <span class="chip day-extended"><b>Extended by you</b></span>
+          <span class="chip day-full"><b>Full day, by you</b></span>
+          <span class="chip day-extended"><b>Long hours, by you</b></span>
           <span class="key-pair"><i class="kart-mark"></i>Karts run</span>
           <span class="key-pair"><b class="lay">A</b><b class="lay">B</b>Small track</span>
           <span class="key-pair"><b class="lay lay-big">C</b>Big track</span>
           <span class="key-pair"><b class="lay is-chosen">B</b>Your choice</span>
+          <span class="key-pair"><i class="dot dot-league"></i>League night</span>
           <span class="key-pair" id="key-planned" hidden><i class="dot dot-planned"></i>Planned, not open yet</span>
           <span class="key-pair"><i class="dot dot-free"></i>Open for booking</span>
           <span class="key-pair"><i class="dot dot-mine"></i>You have a booking</span>
@@ -120,11 +122,13 @@
     <h2 id="form-title"></h2>
     <p id="form-when" class="form-when"></p>
     <dl id="form-facts" class="facts"></dl>
+    <ol id="form-legs" class="legs" hidden></ol>
     <div id="form-fields">
       <div class="field" id="f-unit-field">
         <label class="field-label" for="f-unit" id="f-unit-label"></label>
         <select id="f-unit"></select>
       </div>
+      <label class="check" id="f-adults-field"><input type="checkbox" id="f-adults"> Everybody in the group is a grown-up (18 or over)</label>
       <div class="field">
         <label class="field-label" for="f-players">How many people</label>
         <div class="stepper">
@@ -159,6 +163,7 @@
 <script src="calendar-view.js"></script>
 <script src="escape-core.js"></script>
 <script src="trapdoor-core.js"></script>
+<script src="extras-core.js"></script>
 <script src="day-core.js"></script>
 <script src="game-files.js"></script>
 <script src="theme.js"></script>

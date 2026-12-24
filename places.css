@@ -29,6 +29,10 @@
 .day-weekend { background: var(--mat-bg); border-color: var(--mat); color: var(--mat-ink); }
 .day-holiday { background: var(--eve-bg); border-color: var(--eve); color: var(--eve-ink); }
 .day-extended { background: var(--ext-bg); border-color: var(--ext); color: var(--ext-ink); }
+.day-full { background: var(--paper); border-color: var(--ext); color: var(--ink); }
+.chip-day.day-full { box-shadow: inset 0 0 0 1px var(--ext); }
+.chip-league { background: transparent; border-color: var(--mat); color: var(--mat-ink); }
+.dot-league { background: var(--mat); border-radius: 1px; }
 .escape .cal-chips .chip-word { white-space: normal; }
 .escape .cal-chips .chip-day { flex-direction: column; }
 .escape .cal-chips .chip-day b { white-space: normal; }
@@ -70,9 +74,10 @@
 .soon-tag { display: inline-block; padding: 0.3rem 0.65rem; border-radius: 4px; background: var(--accent); color: var(--accent-ink); font: 700 0.85rem/1.2 var(--sans); }
 .panel-head .soon-tag { margin-left: 0.6rem; vertical-align: middle; }
 .chip-day.is-planned, .hrs.is-planned { background: transparent; border-color: var(--rule); border-left-style: dashed; color: var(--muted); }
+.chip-day.is-planned.day-full { box-shadow: inset 0 0 0 1px var(--ext); }
 .chip-day.is-planned.day-extended { box-shadow: inset 0 0 0 1.5px var(--ext); }
 .hrs.is-planned { outline: 1px dashed var(--rule); outline-offset: -1px; }
-.hrs.is-planned.day-extended { outline-color: var(--ext); }
+.hrs.is-planned.day-full, .hrs.is-planned.day-extended { outline-color: var(--ext); }
 .chip-opens { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .dot-opens { background: var(--accent); border-radius: 1px; }
 .dot-planned { border: 1.5px dashed var(--muted); }
@@ -95,6 +100,8 @@
 .ev-more { display: block; color: var(--muted); font-size: 0.86rem; }
 .ev-floor { color: var(--muted); font-size: 0.85rem; }
 .ev-doors, .ev-last { border-left-color: var(--accent); }
+.ev-package { border-left-color: var(--eve); }
+.ev-league { border-left-color: var(--ext); }
 .ev-game, .ev-session, .ev-open { border-left-color: var(--mat); }
 .ev-glow { border-left-color: var(--ext); }
 .ev-race, .ev-garage, .ev-change { border-left-color: var(--add); }
@@ -166,6 +173,13 @@
 .part { margin: 1rem 0 0.4rem; font: 600 0.74rem/1.2 var(--sans); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .times { display: grid; grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr)); gap: 0.45rem; }
 .times .slot { min-height: 3.4rem; }
+/* Birthday packages and leagues */
+.room.pack { display: block; }
+.pack .times { margin-top: 0.7rem; }
+.league-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.1rem 1rem; margin: 0.6rem 0; padding: 0; list-style: none; font-size: 0.92rem; }
+.league-teams .is-his { font-weight: 700; color: var(--accent); }
+.legs { margin: 0 0 0.8rem; padding-left: 1.2rem; font-size: 0.93rem; }
+.legs li { margin: 0.15rem 0; }
 .big-note { font-family: var(--serif); font-size: 1.15rem; margin: 0.6rem 0; max-width: 40rem; }
 .field select { font: 1rem/1.3 var(--sans); width: 100%; min-height: 2.75rem; padding: 0.5rem 0.6rem; color: var(--ink); background: var(--paper); border: 1px solid var(--muted); border-radius: 6px; }
 .room { background: var(--sheet); border: 1px solid var(--rule); margin: 0 0 0.6rem; padding: 0.8rem 0.9rem; }

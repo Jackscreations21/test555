@@ -18,11 +18,12 @@ function data(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, '..
 var H = trap.readHours(data('hours.json')), VENUE = data('venue.json'), ITEMS = trap.readVenue(VENUE);
 var SHUT = JSON.parse(JSON.stringify(VENUE)); SHUT.attractions.karts.ready = false; SHUT = trap.readVenue(SHUT);   // the karts not open in the game yet
 function world(date, o) {
-  var T = esc.timetable(data('schedule.json')), kartDays = (o && o.kartDays) || [], ext = (o && o.extended) || [];
+  var T = esc.timetable(data('schedule.json')), kartDays = (o && o.kartDays) || [], ext = (o && o.extended) || (date === WEEKDAY && !(o && o.evening) ? [WEEKDAY + ' full'] : []);
   T.hours = function (d) { return trap.dayOf(H, d, ext, kartDays); };
   return Object.assign({ date: date, day: T.hours(date), items: ITEMS, floors: trap.readFloors(VENUE, ITEMS), timetable: T,
     rooms: esc.roomList(data('rooms.json'), data('complex.json'), null), roster: data('roster.json'), bookings: [], game: null }, o);
 }
+function item(kind) { return ITEMS.filter(function (i) { return i.kind === kind; })[0]; }
 function at(list, what) { return list.filter(function (e) { return e.what === what; }).map(function (e) { return e.start; }); }
 function first(list, what) { assert.strictEqual(at(list, what).length, 1, what); return at(list, what)[0]; }
 var hm = esc.toMin;
@@ -38,7 +39,15 @@ test('always in time order, and every entry is whole', function () {
     });
   });
 });
-test('a weekday: staff at 9:30 am, open 10 to 8, glow bowling at 6, and the karts stay in', function () {
+test('an ordinary weekday: staff at 3:30 pm, open 4 to 9, axes, climbing and glow bowling', function () {
+  var list = day.scheduleFor(world(WEEKDAY, { evening: true })), rows = day.rowsOf(list);
+  assert.strictEqual(first(list, 'The first staff arrive'), hm('15:30')); assert.strictEqual(first(list, 'The Trapdoor opens'), hm('16:00'));
+  assert.strictEqual(first(list, 'The Trapdoor closes'), hm('21:00')); assert.strictEqual(first(list, 'Glow bowling: the lights go down'), hm('18:00'));
+  function row(n) { return rows.filter(function (r) { return r.name === n; })[0]; }
+  eq([row('Axes and darts').count, row('Axes and darts').every, row('Climbing').count, row('Climbing').every], [10, 30, 6, 45]);
+  assert.ok(row('Virtual reality').entries[0].soon === !item('vr').ready);
+});
+test('a full weekday: staff at 9:30 am, open 10 to 8, glow bowling at 6, and the karts stay in', function () {
   var list = day.scheduleFor(world(WEEKDAY));
   assert.strictEqual(list[0].what, 'The first staff arrive'); assert.strictEqual(list[0].start, hm('09:30'));
   assert.strictEqual(first(list, 'The street doors open for the first escape teams'), hm('09:40'));
@@ -88,7 +97,7 @@ test('the game\'s own heats: one go-kart row, its rule not doubled; a day with t
   function heat(start, kart, layout) { return { start: start, end: start.slice(0, 3) + '59', floor: 'yard', what: 'x', kind: 'heat', kart: kart, layout: layout }; }
   function rows(layout) {
     return day.rowsOf(day.scheduleFor(world(WEEKEND, { track: 'Layout C', game: [{ start: '08:15', end: '22:40', floor: 'yard', what: 'B: x', kind: 'karts', every: 15, last: '22:30', count: 58 },
-      heat('08:15', 'gas', 'C'), heat('08:30', 'electric', 'C'), heat('08:45', 'gas', layout), heat('09:00', 'open', layout)] })));
+      heat('08:15', 'gas', 'C'), heat('08:30', 'electric', 'C'), heat('08:45', 'gas', layout), heat('09:00', 'open', layout)] }))).filter(function (r) { return r.name === 'Go-karts'; });
   }
   var one = rows('C'), two = rows('A');
   assert.strictEqual(one.length, 1); eq([one[0].name, one[0].count, one[0].about], ['Go-karts', 4, 'Layout C']);
@@ -119,6 +128,12 @@ test('the game\'s own list is used when there is one: its rules opened up, its e
   var karts = day.scheduleFor(world(WEEKEND, { game: game, items: SHUT })).filter(function (e) { return e.floor === 'yard'; });
   assert.ok(karts.length > 50 && karts.every(function (e) { return e.soon; }));   // not open in the game yet: still ours
 });
+test('the game\'s birthday packages are a row each with every start; a league night is a row', function () {
+  var rows = day.rowsOf(day.scheduleFor(world(WEEKDAY, { game: [{ start: '14:00', floor: 'f1', what: 'Birthday package Strike and Tag: An hour on two lanes', kind: 'package', package: 'strike', starts: ['14:00', '16:00'], last: '16:00', count: 2 },
+    { start: '19:00', end: '20:30', floor: 'f4', what: 'The Tuesday League: eight teams', kind: 'league', league: 'bowling' }] })));
+  var p = rows.filter(function (r) { return r.name === 'Birthday package Strike and Tag'; })[0];
+  eq([p.count, p.about, p.last], [2, 'An hour on two lanes', hm('16:00')]); eq(rows.filter(function (r) { return r.entries[0].kind === 'league'; })[0].start, hm('19:00'));
+});
 test('now', function () {
   assert.ok(day.isNow({ start: 600, end: 660 }, 600)); assert.ok(!day.isNow({ start: 600, end: 660 }, 660)); assert.ok(!day.isNow({ start: 600, end: null }, 600));
 });
@@ -141,7 +156,7 @@ async function withGame() {
   function both(date, venue, kartDays, choices) {
     var lay = trap.layoutOf(H, date, kartDays, choices || {});
     var f = Object.assign({}, files, { venue: venue }), its = trap.readVenue(venue), w = world(date, { items: its, floors: trap.readFloors(venue, its), kartDays: kartDays, track: lay ? T[lay.layout].name : '' });
-    return { ours: day.scheduleFor(w), theirs: day.scheduleFor(Object.assign(w, { game: S.daySchedule(date, f, { extended: [], kartDays: kartDays, kartLayouts: choices || {}, preview: true }) })), floors: w.floors };
+    return { ours: day.scheduleFor(w), theirs: day.scheduleFor(Object.assign(w, { game: S.daySchedule(date, f, { extended: date === WEEKDAY ? [WEEKDAY + ' full'] : [], kartDays: kartDays, kartLayouts: choices || {}, preview: true }) })), floors: w.floors };
   }
   function pick(list, kinds) { return list.filter(function (e) { return kinds.indexOf(e.kind) >= 0; }).map(function (e) { return [e.start, e.end, e.floor, e.series ? e.series.key : e.what, e.power || ''].join(' '); }).sort(); }
   var shut = JSON.parse(JSON.stringify(files.venue)); shut.attractions.karts.ready = false;

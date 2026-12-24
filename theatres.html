@@ -78,7 +78,7 @@
             <button type="button" class="cal-nav" id="cal-next" aria-label="Next month"><span aria-hidden="true">›</span></button>
             <button type="button" class="tool cal-todaybtn" id="cal-today">Today</button>
           </div>
-          <p class="cal-key" aria-hidden="true">
+          <p class="cal-key" id="cal-key" aria-hidden="true">
             <span class="chip chip-matinee"><b>2:00 pm</b><span class="chip-word">Matinee</span></span>
             <span class="chip chip-evening"><b>7:30 pm</b><span class="chip-word">Evening</span></span>
             <span class="cal-key-note">Times are theater time.</span>
@@ -96,6 +96,10 @@
         <h2 id="upcoming-title" class="section-title">Upcoming performances</h2>
         <div id="upcoming"></div>
       </section>
+      <section id="also-wrap" aria-labelledby="also-title" hidden>
+        <h2 id="also-title" class="section-title">At the other theatres</h2>
+        <div id="also"></div>
+      </section>
       <details id="past-wrap" class="past" hidden>
         <summary><span class="section-title" id="past-title">Past performances</span></summary>
         <div id="past"></div>
@@ -111,12 +115,13 @@
     <a href="set-pin.html">Set a PIN</a>
   </p>
   <p class="owner-links"><a href="edit.html">Change showtimes</a> · <a href="set-pin.html">PIN settings</a></p>
-  <p><a href="schedule.json">schedule.json</a> is the source for everything on this page.</p>
+  <p><a href="schedule.json">schedule.json</a> is the source for The Understudy's dates; <a href="other-shows.json">other-shows.json</a> for the other theatres'.</p>
 </footer>
 
 <script src="schedule-core.js"></script>
 <script src="calendar-core.js"></script>
 <script src="calendar-view.js"></script>
+<script src="shows-core.js"></script>
 <script src="pin-gate.js"></script>
 <script src="app.js"></script>
 </body>

@@ -25,6 +25,11 @@
    "id": "f4",
    "level": 4,
    "name": "4th floor: bowling"
+  },
+  {
+   "id": "f5",
+   "level": 5,
+   "name": "5th floor: axes and darts"
   }
  ],
  "outdoor": [
@@ -172,6 +177,76 @@
     "note": "a heat is eight karts, gas or electric, never both; at most seven are sold. An open session sells nobody: time trials. A visit's unit: 0 gas, 1 electric. leaveAfter: from the end of the heat"
    }
   },
+  "axe": {
+   "ready": true,
+   "name": "Axes and darts",
+   "sign": "THE BULLSEYE",
+   "floor": "f5",
+   "book": {
+    "unit": "lane",
+    "units": 12,
+    "minParty": 2,
+    "maxParty": 6,
+    "slotMinutes": 30,
+    "everyMinutes": 30,
+    "arriveBefore": 6,
+    "leaveAfter": 4,
+    "walkIn": true,
+    "kinds": {
+     "axe": [
+      0,
+      5
+     ],
+     "darts": [
+      6,
+      11
+     ]
+    },
+    "adultsOnly": [
+     0,
+     5
+    ],
+    "note": "units 0 to 5 are the axe lanes, grown-ups only (no visit with a child in it is ever sent there); 6 to 11 the dart oches, for anybody"
+   }
+  },
+  "climb": {
+   "ready": true,
+   "name": "Climbing",
+   "sign": "THE OVERHANG",
+   "floor": "f3",
+   "book": {
+    "unit": "session",
+    "units": 1,
+    "minParty": 1,
+    "maxParty": 6,
+    "capacity": 12,
+    "slotMinutes": 45,
+    "everyMinutes": 45,
+    "arriveBefore": 9,
+    "leaveAfter": 6,
+    "walkIn": true,
+    "minHeight": 1.1,
+    "note": "one session at a time, twelve on the wall at most, made up of several parties. Anybody shorter than 1.10 m stays on the boulders with a grown-up"
+   }
+  },
+  "vr": {
+   "ready": false,
+   "name": "Virtual reality",
+   "sign": "ELSEWHERE",
+   "floor": "f1",
+   "book": {
+    "unit": "bay",
+    "units": 6,
+    "minParty": 1,
+    "maxParty": 4,
+    "slotMinutes": 20,
+    "everyMinutes": 20,
+    "arriveBefore": 5,
+    "leaveAfter": 3,
+    "walkIn": true,
+    "note": "a party has a bay for twenty minutes, two headsets at once; the others watch the screen and take turns"
+   }
+  },
   "party": {
    "ready": true,
    "name": "Party rooms",
@@ -187,7 +262,52 @@
     "arriveBefore": 5,
     "leaveAfter": 5,
     "walkIn": false
-   }
+   },
+   "packages": [
+    {
+     "id": "strike",
+     "name": "Strike and Tag",
+     "route": [
+      "bowling",
+      "party",
+      "lasertag"
+     ],
+     "price": 68,
+     "minParty": 6,
+     "maxParty": 10,
+     "ages": "7 and up",
+     "what": "An hour on two lanes, the party room with the cake, then a laser tag match"
+    },
+    {
+     "id": "grandprix",
+     "name": "Grand Prix",
+     "route": [
+      "bowling",
+      "party",
+      "karts"
+     ],
+     "price": 84,
+     "minParty": 4,
+     "maxParty": 7,
+     "ages": "10 and up, 1.30 m and taller",
+     "kartDays": true,
+     "what": "Bowling, the party room with the cake, then a go-kart heat of your own. On days the track is open"
+    },
+    {
+     "id": "little",
+     "name": "Little Putters",
+     "route": [
+      "minigolf",
+      "party",
+      "arcade"
+     ],
+     "price": 54,
+     "minParty": 4,
+     "maxParty": 8,
+     "ages": "4 to 8",
+     "what": "A round of glow mini golf, the party room with the cake, then the arcade"
+    }
+   ]
   },
   "escape": {
    "ready": true,
@@ -199,6 +319,204 @@
     "units": 10,
     "note": "assets/escape-rooms/schedule.json"
    }
+  }
+ },
+ "leagues": {
+  "note": "one night a week each, a season of so many weeks from the week the building opens (assets/trapdoor/extras/leagues.js). day: 2 is Tuesday; the kart league has the week's first day with the karts out. lanes: units; his: the lane kept for him when he has entered. The last of each list gives up its place to him. price: a head a night",
+  "weeks": 14,
+  "bowling": {
+   "name": "The Tuesday League",
+   "day": 2,
+   "latest": 1140,
+   "minutes": 90,
+   "lanes": [
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11
+   ],
+   "his": 2,
+   "price": 26,
+   "teams": [
+    {
+     "id": "b1",
+     "name": "Split Happens",
+     "players": [
+      "Rosa",
+      "Dev",
+      "Omar",
+      "Edie"
+     ],
+     "skill": [
+      3,
+      2,
+      2,
+      1
+     ]
+    },
+    {
+     "id": "b2",
+     "name": "The Gutter Press",
+     "players": [
+      "Sam",
+      "Nia",
+      "Hugo",
+      "Lena"
+     ],
+     "skill": [
+      2,
+      2,
+      3,
+      1
+     ]
+    },
+    {
+     "id": "b3",
+     "name": "Seven Ten",
+     "players": [
+      "Vic",
+      "Yara",
+      "Milo",
+      "Ana"
+     ],
+     "skill": [
+      4,
+      2,
+      1,
+      2
+     ]
+    },
+    {
+     "id": "b4",
+     "name": "Pinned Down",
+     "players": [
+      "Tess",
+      "Jay",
+      "Cleo",
+      "Finn"
+     ],
+     "skill": [
+      2,
+      3,
+      2,
+      2
+     ]
+    },
+    {
+     "id": "b5",
+     "name": "Lane Changers",
+     "players": [
+      "Quinn",
+      "Ines",
+      "Wes",
+      "Kit"
+     ],
+     "skill": [
+      1,
+      2,
+      3,
+      1
+     ]
+    },
+    {
+     "id": "b6",
+     "name": "The Night Shift",
+     "players": [
+      "Gia",
+      "Ben",
+      "Uma",
+      "Omar"
+     ],
+     "skill": [
+      3,
+      3,
+      1,
+      1
+     ]
+    },
+    {
+     "id": "b7",
+     "name": "Three Friends and a Turkey",
+     "players": [
+      "Zoe",
+      "Pia",
+      "Dev",
+      "Sam"
+     ],
+     "skill": [
+      2,
+      1,
+      2,
+      2
+     ]
+    },
+    {
+     "id": "b8",
+     "name": "Rental Shoes",
+     "players": [
+      "Edie",
+      "Milo",
+      "Nia",
+      "Jay"
+     ],
+     "skill": [
+      1,
+      2,
+      1,
+      2
+     ]
+    }
+   ]
+  },
+  "karts": {
+   "name": "The Back Lot League",
+   "price": 58,
+   "teams": [
+    {
+     "id": "k1",
+     "name": "Rosa Varga",
+     "pace": 0.955
+    },
+    {
+     "id": "k2",
+     "name": "Theo Marsh",
+     "pace": 0.948
+    },
+    {
+     "id": "k3",
+     "name": "Priya Kapoor",
+     "pace": 0.94
+    },
+    {
+     "id": "k4",
+     "name": "Gus Whitlock",
+     "pace": 0.932
+    },
+    {
+     "id": "k5",
+     "name": "Lena Novak",
+     "pace": 0.924
+    },
+    {
+     "id": "k6",
+     "name": "Omar Haddad",
+     "pace": 0.915
+    },
+    {
+     "id": "k7",
+     "name": "Wren Castellano",
+     "pace": 0.905
+    },
+    {
+     "id": "k8",
+     "name": "Milo Tran",
+     "pace": 0.895
+    }
+   ]
   }
  }
 }

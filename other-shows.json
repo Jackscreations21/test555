@@ -1,0 +1,6 @@
+{
+  "note": "Shows at the other theatres, drawn on the calendar in theatres.html beside The Understudy (which has its own dates in schedule.json, the file the game reads). A show here plays every evening from its opening day, with a matinee on matinee_days (0 is Sunday, 6 Saturday), but only the evening on the opening day itself. dark: dates it does not play. The dates and times are the game's own: OPENINGS, DARK_DATES and HOUSES in midtown.html. Times are 24-hour here and shown as am and pm.",
+  "shows": [
+    { "id": "beetlejuice", "title": "Beetlejuice", "theater": "Carol Morsani Hall", "opens": "2027-01-02", "evening": "19:30", "matinee": "14:00", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 150 }
+  ]
+}

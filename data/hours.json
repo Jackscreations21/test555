@@ -1,5 +1,10 @@
 {
  "weekday": {
+  "open": "16:00",
+  "close": "21:00",
+  "curve": "evening"
+ },
+ "fullWeekday": {
   "open": "10:00",
   "close": "20:00"
  },
@@ -78,7 +83,7 @@
  ],
  "extended": {
   "key": "midtown.trapdoor.extended",
-  "shape": "a JSON array of 'YYYY-MM-DD' in localStorage, written by the website: those days keep weekend hours",
+  "shape": "a JSON array of 'YYYY-MM-DD' in localStorage, written by the website: those days keep weekend hours; written 'YYYY-MM-DD full' the day keeps a full weekday's (10:00 am to 8:00 pm)",
   "max": 400
  }
 }
