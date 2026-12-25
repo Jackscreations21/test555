@@ -140,8 +140,18 @@ function run(E, V, HF, M) {
   });
   test('the hours are the game\'s own on every kind of day', function () {
     [[SAT, []], [WED, []], [WED, [WED]], [WED, [WED + ' full']], ['2026-12-23', []], ['2027-01-08', []], ['2027-07-14', []], ['2027-07-16', []], ['2027-07-14', ['2027-07-14 full']], ['2027-07-14', ['2027-07-14']]].forEach(function (d) {
-      var q = trap.dayOf(H, d[0], d[1]); eq(E.hoursOn(d[0], { extended: d[1] }), { open: q.open, close: q.close });
+      var q = trap.dayOf(H, d[0], d[1]); eq(E.hoursOn(d[0], { extended: d[1] }), { open: q.open, close: q.close, shut: false });
     });
+  });
+  test('under the planner\'s hours everything offered is taken by the game; on a day it keeps shut nothing is offered', function () {
+    var P = trap.readPlans(JSON.stringify({ days: { '2027-01-13': { open: 600, close: 1380 }, '2027-01-14': { shut: 1 }, '2027-01-09': { open: 540, close: 1320 } } })), s = { extended: trap.planEntries(P), kartDays: ['2027-01-14'], leagues: '' }, n = 0;
+    [WED, SAT].forEach(function (d) {
+      var day = trap.dayOf(H, d, [], [], P), h = E.hoursOn(d, s); eq([h.open, h.close, h.shut], [day.open, day.close, false]); day.holds = E.holds(d, s, []);
+      ITEMS.forEach(function (it) { if (it.ready && it.rule && it.rule.units) trap.slotsFor(it, day, d, now('2027-01-08', '00:00'), [], { bookAheadDays: 9, bookCutoffMin: 60 }).forEach(function (x) { x.free.forEach(function (u) { n++; assert.strictEqual(E.taken([{ id: 'x', kind: it.kind, unit: u, date: d, start: x.start, players: it.rule.min, team: '' }], d, s).length, 1, d + ' ' + it.kind + ' ' + x.start); }); }); });
+    });
+    assert.ok(n > 300); assert.ok(E.starts(E.packageOf('strike'), WED, s, [], play).length > E.starts(E.packageOf('strike'), WED, none, [], play).length);
+    var shut = '2027-01-14'; assert.strictEqual(E.hoursOn(shut, s).shut, true); eq(E.nights(shut, s), []); eq(E.holds(shut, s, []), []);
+    E.companies.options.forEach(function (g) { eq(E.groupStarts(g, shut, s, [], play), []); }); E.packages.forEach(function (p) { eq(E.starts(p, shut, s, [], play), []); });
   });
   test('the bowling league is on Tuesdays at 7 pm, the karts\' on the week\'s first open day', function () {
     var t = E.nights(TUE, none); eq([t.length, t[0].kind, t[0].start, t[0].end], [1, 'bowling', 1140, 1230]); assert.ok(/eight|8 teams on lanes 5 to 12/.test(t[0].what));

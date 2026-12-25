@@ -178,6 +178,7 @@
    "name": "Maintenance",
    "floor": "f1",
    "weekday": 1,
+   "planned": 1,
    "weekend": 1,
    "rate": 34
   },

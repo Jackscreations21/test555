@@ -5,7 +5,8 @@
 
      E = make({ hours, bookings, packages, groups, leagues }, venue.json, hours.json)   (null when the game's
                                                                    code is not what this page knows)
-   s, everywhere: { extended, kartDays, leagues (the saved text) }: what he has set in this browser. */
+   s, everywhere: { extended, kartDays, leagues (the saved text) }: what he has set in this browser; extended
+   has the hours planner's entries in it too (trapdoor-core.js, planEntries). */
 (function (root) {
   'use strict';
 
@@ -27,11 +28,11 @@
     // The game's own day: its hours, and whether the karts run.
     function dayOf(date, s) {
       var q = H.day(date, new Set(s.extended));
-      q.karts = M.bookings.kartsOn(date, H, new Set(s.kartDays));
+      q.karts = !q.shut && M.bookings.kartsOn(date, H, new Set(s.kartDays));
       return q;
     }
     // The building's opening and closing on a date, by the game's own rule.
-    function hoursOn(date, s) { var q = H.day(date, new Set(s.extended)); return { open: q.open, close: q.close }; }
+    function hoursOn(date, s) { var q = H.day(date, new Set(s.extended)); return { open: q.open, close: q.close, shut: !!q.shut }; }
     function his(s) { return M.leagues.parseLeagues(s.leagues); }
     // Bookings as the game takes them: [{ kind, unit, start, end (seconds), group? … }]; a package comes out as its parts.
     function taken(list, date, s) {
@@ -101,6 +102,7 @@
     function groupStarts(g, date, s, bookings, play, players, now) {
       var q = dayOf(date, s), n = players || companies.min, mine = bookings.filter(function (b) { return b.date === date; }), busy = busyOn(date, s, mine, play);
       var had = mine.some(function (b) { return b.kind === 'group'; });
+      if (q.shut) return [];   // (or it would offer the hours before the doors)
       return M.groups.groupStarts(g, venue, q, n, { now: now && now.date === date ? now.min * 60 + 59 : null }).map(function (m) {
         var t = esc.toTime(m), legs = M.groups.legsOf(g, m, n, venue, q);
         return { start: t, end: legs[legs.length - 1].end, legs: legs, early: m < q.open, free: !had && fits(groupBooking(g, date, t, n, ''), s, busy),

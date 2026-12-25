@@ -293,6 +293,37 @@ test('overlaps are found across everything, back to back is fine', function () {
   eq(trap.clashes(list, list[1]), []);
 });
 
+/* ---------- the hours planner ---------- */
+var PLAN = '{"v":1,"on":true,"days":{"2027-01-06":{"open":600,"close":1380,"sig":"x","in":9000,"out":8000},"2027-01-07":{"shut":1},"2027-01-08":{"same":1},"2027-01-09":{"open":540,"close":1320},"2027-07-14":{"open":720,"close":1200}}}';
+test('the planner\'s days: its hours, marked planned, with the ordinary ones kept; not owned, nothing changes', function () {
+  var P = trap.readPlans(PLAN); eq(P, { '2027-01-06': { open: 600, close: 1380 }, '2027-01-07': { shut: true }, '2027-01-09': { open: 540, close: 1320 }, '2027-07-14': { open: 720, close: 1200 } });
+  function d(k, x) { return trap.dayOf(H, k, x || [], [], P); }
+  eq(d('2027-01-06'), { open: 600, close: 1380, kind: 'weekday', holiday: null, karts: false, planned: true, was: { open: 960, close: 1260 } });
+  eq([d('2027-01-08').planned, d('2027-01-05').planned, d('2027-01-09').kind, d('2027-01-09').open, d('2027-01-09').karts, d('2027-07-14').kind], [undefined, undefined, 'weekend', 540, true, 'summer']);
+  ['2027-01-06', '2027-01-07', '2027-01-09'].forEach(function (k) { eq(trap.dayOf(H, k, [], [], {}), trap.dayOf(H, k, [], [])); eq(trap.dayOf(H, k, [], [], trap.readPlans(null)), trap.dayOf(H, k, [], [])); });
+});
+test('a day the planner keeps shut: closed all day, no karts, nothing to book', function () {
+  var q = trap.dayOf(H, '2027-01-07', [], ['2027-01-07'], trap.readPlans(PLAN)); eq([q.shut, q.karts, trap.hoursWords(q)], [true, false, 'closed all day']);
+  ITEMS.forEach(function (it) { if (it.rule) eq(trap.slotsFor(it, q, '2027-01-07', at('2027-01-07', '00:00'), [], T), [], it.kind); });
+  var t = Object.create(T); t.hours = function () { return q; }; for (var n = 1; n <= 10; n++) eq(esc.startsFor(t, n, '2027-01-07'), []);
+});
+test('slots follow the planned hours', function () {
+  var q = trap.dayOf(H, '2027-01-06', [], [], trap.readPlans(PLAN)), t = Object.create(T); t.hours = function () { return q; };
+  var s = trap.startsFor(item('bowling').rule, q); eq([s[0], s[s.length - 1]], ['10:00', '22:00']); eq([esc.startsFor(t, 1, '2027-01-06')[0], esc.startsFor(t, 1, '2027-01-06').pop()], ['10:00', '21:15']);
+});
+test('a day he marks himself keeps his hours, whatever the planner says, and goes back to the planner\'s when he takes the mark off', function () {
+  var P = trap.readPlans(PLAN), k = '2027-01-06', today = '2027-01-05';
+  var f = trap.dayOf(H, k, [k + ' full'], [], P), l = trap.dayOf(H, k, [k], [], P); eq([f.kind, f.open, f.close, f.planned], ['full', 600, 1200, undefined]); eq([l.kind, l.open, l.close, l.planned], ['extended', 480, 1380, undefined]);
+  eq(trap.toggleDay(H, k, [], today, true, P), { list: [k + ' full'], on: true }); eq(trap.toggleDay(H, k, [k], today, false, P), { list: [], on: false });
+  var sat = '2027-01-09'; assert.ok(trap.toggleDay(H, sat, [], today, false).problem);   // without a plan it has the long hours already
+  eq(trap.toggleDay(H, sat, [], today, false, P), { list: [sat], on: true }); eq(trap.dayOf(H, sat, [sat], [], P), trap.dayOf(H, sat, [], [])); eq(trap.toggleDay(H, sat, [sat], today, false, P), { list: [], on: false });
+  assert.ok(/Long hours/.test(trap.toggleDay(H, sat, [], today, true, P).problem)); assert.ok(/over/.test(trap.toggleDay(H, k, [], '2027-01-20', false, P).problem));
+});
+test('damaged plans are left out', function () {
+  [null, '', '{oops', '[]', '7', '{"days":[]}', '{"days":7}'].forEach(function (t) { eq(trap.readPlans(t), {}); });
+  eq(trap.readPlans('{"days":{"2027-02-30":{"shut":1},"x":{"shut":1},"2027-01-05":null,"2027-01-06":{"open":900,"close":800},"2027-01-07":{"open":"10:00","close":1200},"2027-01-08":{"open":-60,"close":1200},"2027-01-09":{"open":600,"close":1500}}}'), {});
+});
+
 /* ---------- the go-karts' days ---------- */
 var KDAY = '2027-01-06';   // a Wednesday
 test('the karts run at weekends, in holiday weeks and on the days he marks, and on no others', function () {
@@ -427,6 +458,16 @@ if (GAME) {
     });
     var b = [{ id: 'x', date: '2026-12-23', room: 1, start: '21:45', players: 4, team: 'Foxes' }];
     eq(TT.parse(JSON.stringify(b)).bad, 0);
+  });
+  test('GAME: with a plan for the week, every day has the hours, the shutting and the ordinary hours the game gives it, his marks too', async function () {
+    var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), M = await load('trapdoor/extras/planner.js'), h = trap.readHours(json('trapdoor/hours.json')), P = trap.readPlans(PLAN);
+    assert.strictEqual(M.PLAN_KEY, trap.PLAN_KEY); eq(trap.planEntries(P).sort(), M.planned(PLAN).sort());
+    [[], ['2027-01-06'], ['2027-01-06 full', '2027-01-09'], ['2027-07-14 full'], ['2027-01-07']].forEach(function (ext) {
+      var set = new Set(ext.concat(M.planned(PLAN)));
+      ['2027-01-05', '2027-01-06', '2027-01-07', '2027-01-08', '2027-01-09', '2027-01-10', '2027-07-14', '2027-07-15'].forEach(function (d) {
+        var a = trap.dayOf(h, d, ext, [], P), b = G.day(d, set); eq([a.open, a.close, !!a.shut, !!a.planned, a.was], [b.open, b.close, !!b.shut, !!b.planned, b.was], d + ' ' + ext); assert.strictEqual(trap.hoursWords(a), G.words(d, set));
+      });
+    });
   });
   test('GAME: what the site saves as extended days reads back whole', async function () {
     var G = await load('trapdoor/hours.js');

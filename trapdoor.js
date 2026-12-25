@@ -12,6 +12,7 @@
      "midtown.trapdoor.kartDays" (the go-karts' extra days) and "midtown.trapdoor.kartLayouts" (the
      track he chose for a day); written here and in the game: "midtown.trapdoor.leagues" (his teams) and
      "midtown.trapdoor.member" (his own free membership card).
+   - only read here: "midtown.trapdoor.planned", the hours the game's hours planner settled, once he owns it.
    Nothing is sent anywhere. */
 (function () {
   'use strict';
@@ -46,7 +47,7 @@
 
   var H, items, floors, opens, T, roomsFile, complexFile, roster;      // the hours, the attractions, the levels, the opening date, the escape rooms' timetable and files, the staff
   var prices = null, passes = [], venue = {};                          // what visitors pay, the wristbands, and the game's venue.json
-  var rooms = [], escapes = [], others = [], extended = [], kartDays = [], choices = {}, leagues = '', all = [], clock;   // as last drawn
+  var rooms = [], escapes = [], others = [], extended = [], plans = {}, kartDays = [], choices = {}, leagues = '', all = [], clock;   // as last drawn
   var view, signature = '', tab = 'escape', whole = false, editing = false, editWhat = 'hours', editLayout = 'C', editFull = true, undos = [], layoutNames;
 
   var E = null, days = {};   // the game's packages and leagues (extras-core.js), null without them; the days worked out since the last refresh
@@ -57,20 +58,21 @@
     escapes = esc.readBookings(read(ESCAPE_KEY));
     others = trap.readBookings(read(BOOK_KEY));
     extended = trap.readExtended(read(H.key), H.max, true);
+    plans = trap.readPlans(read(trap.PLAN_KEY));
     kartDays = trap.readExtended(read(trap.KART_KEY), trap.KART_MAX);
     choices = trap.readLayouts(read(trap.LAYOUT_KEY));
     rooms = esc.roomList(roomsFile, complexFile, readState());
     leagues = read(extra.LEAGUES_KEY) || '';
     all = trap.everything(items, T.gameMin, escapes, others, function (b) { var z = E && E.endOf(b, set()); return z && z - esc.toMin(b.start); });
   }
-  function mark() { return JSON.stringify([clock, escapes, others, extended, kartDays, choices, leagues, rooms, !!E]); }
+  function mark() { return JSON.stringify([clock, escapes, others, extended, plans, kartDays, choices, leagues, rooms, !!E]); }
   function roomNo(n) { return rooms.filter(function (r) { return r.number === n; })[0] || null; }
   function item(kind) { return items.filter(function (i) { return i.kind === kind; })[0] || null; }
   // What he has set, for extras-core.js; with other days than today's lists if given.
-  function set(lists) { return { extended: (lists || {}).extended || extended, kartDays: (lists || {}).kartDays || kartDays, leagues: leagues }; }
+  function set(lists) { return { extended: ((lists || {}).extended || extended).concat(trap.planEntries(plans)), kartDays: (lists || {}).kartDays || kartDays, leagues: leagues }; }
   function dayWith(date, lists) {
-    var day = trap.dayOf(H, date, set(lists).extended, set(lists).kartDays), q = E && E.hoursOn(date, set(lists));
-    if (q) { day.open = q.open; day.close = q.close; }   // the game's own rule has the last word on the hours
+    var day = trap.dayOf(H, date, (lists || {}).extended || extended, set(lists).kartDays, plans), q = E && E.hoursOn(date, set(lists));
+    if (q) { day.open = q.open; day.close = q.close; if (q.shut) { day.shut = true; day.karts = false; } }   // the game's own rule has the last word on the hours
     day.holds = E ? E.holds(date, set(lists), others) : [];
     return day;
   }
@@ -82,7 +84,7 @@
   function companiesOn(date) { return E.companies.options.some(function (g) { return companies(date, g).length > 0; }); }
   function priceOf(kind, date, start) { return trap.priceOf(prices, kind, dayOf(date), date, start); }
   function nights(date) { return E ? E.nights(date, set()) : []; }
-  function layoutOf(date) { return trap.layoutOf(H, date, kartDays, choices); }
+  function layoutOf(date) { return dayOf(date).shut ? null : trap.layoutOf(H, date, kartDays, choices); }
   function openOn(date) { return trap.isOpen(opens, date); }
   function slots(it, date) { return trap.slotsFor(it, dayOf(date), date, clock, others, T); }
   function windowOf(it) { return it.rule ? trap.windowFor(it.rule, T) : T; }
@@ -156,9 +158,9 @@
     var day = dayOf(date), mine = mineOn(date);
     return cal.dayLabel(date, { long: true }) + (date === clock.date ? ', today' : '') + ', ' +
       (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'long hours, by you' : day.kind === 'full' ? 'full day, by you' : day.kind === 'summer' ? 'summer holidays' : day.kind) +
-      (openOn(date) ? ', open ' : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' + trackWords(layoutOf(date)) : '') + (date === opens ? ', opening day' : '') +
+      (day.planned ? ', planned hours' : '') + (openOn(date) ? (day.shut ? ', ' : ', open ') : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' + trackWords(layoutOf(date)) : '') + (date === opens ? ', opening day' : '') +
       (editing ? (!switches(date) ? ', cannot be switched' : editWhat === 'track' ? ', press Enter for ' + (editLayout ? 'layout ' + editLayout : 'the scheduled track') : editWhat === 'karts' ? (day.karts ? ', press Enter to close the karts' : ', press Enter to open the karts') :
-        day.kind === (editFull ? 'full' : 'extended') ? ', press Enter for normal hours' : editFull ? ', press Enter for a full day' : ', press Enter for the long hours') :
+        day.kind === (editFull ? 'full' : 'extended') || (!editFull && extended.indexOf(date) >= 0) ? ', press Enter for normal hours' : editFull ? ', press Enter for a full day' : ', press Enter for the long hours') :
         nights(date).map(function (n) { return ', ' + n.name + ' at ' + trap.clock(n.start); }).join('') +
         (mine.length ? ', you have ' + plural(mine.length, 'booking') : '') + (bookable(date) ? ', open for booking' : ''));
   }
@@ -166,8 +168,9 @@
     var c;
     if (x.kind === 'day') {
       c = el('span', 'chip chip-day day-' + x.day.kind + (x.past ? ' is-past' : '') + (x.planned ? ' is-planned' : ''));
-      c.appendChild(el('b', null, trap.hoursWords(x.day)));
+      c.appendChild(el('b', null, x.day.shut ? 'Closed all day' : trap.hoursWords(x.day)));
       c.appendChild(el('span', 'chip-word', kindWord(x.day)));
+      if (x.day.planned) c.appendChild(el('span', 'plan-mark', 'Planned hours'));
       if (x.track) c.appendChild(trackMark(x.track));
       return c;
     }
@@ -180,7 +183,9 @@
   function dot(x) {
     if (x.kind !== 'day') return el('span', 'dot dot-' + x.kind + (x.past ? ' is-past' : ''));
     var h = el('span', 'hrs day-' + x.day.kind + (x.past ? ' is-past' : '') + (x.planned ? ' is-planned' : ''));
-    [x.day.open, x.day.close].forEach(function (m) { h.appendChild(el('span', null, trap.clock(m).replace(':00', ''))); });
+    if (x.day.shut) h.appendChild(el('span', null, 'Shut'));
+    else [x.day.open, x.day.close].forEach(function (m) { h.appendChild(el('span', null, trap.clock(m).replace(':00', ''))); });
+    if (x.day.planned) h.appendChild(el('b', 'plan-mark', 'Plan'));
     if (x.track) h.appendChild(trackMark(x.track));
     return h;
   }
@@ -190,7 +195,7 @@
   }
   // Can a click change this day? (Weekends and holiday weeks have the long hours and the karts already.)
   // The track is his to choose on any day the karts run.
-  function switches(date) { return date >= clock.date && (editWhat === 'track' ? dayOf(date).karts : !trap.kartsAlways(H, date)); }
+  function switches(date) { return date >= clock.date && (editWhat === 'track' ? dayOf(date).karts : !trap.kartsAlways(H, date) || (editWhat === 'hours' && (!!plans[date] || extended.indexOf(date) >= 0))); }
 
   /* ---------- changing the hours ---------- */
   function say(text) { $('edit-said').textContent = text; }
@@ -263,10 +268,10 @@
     if (editWhat === 'track') { setTrack(date, editLayout); return; }
     refresh();
     var karts = editWhat === 'karts', label = cal.dayLabel(date, { long: true });
-    var got = karts ? trap.toggleKartDay(H, date, kartDays, clock.date) : trap.toggleDay(H, date, extended, clock.date, !!H.full && editFull);
+    var got = karts ? trap.toggleKartDay(H, date, kartDays, clock.date) : trap.toggleDay(H, date, extended, clock.date, !!H.full && editFull, plans);
     if (got.problem) { say(got.problem); return; }
     var words = karts ? label + (got.on ? ': the go-karts are open. The hours stay ' : ': no go-karts. The hours stay ') + trap.hoursWords(dayOf(date)) + '.' :
-      label + (got.on ? (H.full && editFull ? ' is now a full day: ' : ' now has the long hours: ') : ' is back to its normal hours: ') + trap.hoursWords(dayWith(date, { extended: got.list })) + '.';
+      label + (got.on ? (H.full && editFull ? ' is now a full day: ' : ' now has the long hours: ') : (plans[date] ? ' is back to the planner\'s hours: ' : ' is back to its normal hours: ')) + trap.hoursWords(dayWith(date, { extended: got.list })) + '.';
     changeDays(editWhat, function () { return got.list; }, words);
   }
   function renderEdit() {
@@ -284,7 +289,8 @@
     $('edit-help').textContent = track ? 'Pick a track, then click any day the karts run. As scheduled: the big track every Saturday and every other Sunday, the small one on the other days, A and B by turns.' :
       karts ? 'Click a weekday to open the go-karts that day. Click it again to close them. They run every weekend and holiday week already. This does not change the hours.' :
       (H.full ? 'Pick the hours, then click a weekday to give it them. Click it again to put it back to ' : 'Click a weekday to give it the long hours. Click it again to put it back to ') +
-      trap.weekdayWords(H) + '. ' + (H.summer ? 'Summer holidays, ' + trap.summerWords(H) + '. ' : '') + 'Weekends and holiday weeks have the long hours already. This does not open the go-karts.';
+      trap.weekdayWords(H) + '. ' + (H.summer ? 'Summer holidays, ' + trap.summerWords(H) + '. ' : '') + 'Weekends and holiday weeks have the long hours already. This does not open the go-karts.' +
+      (hasPlans() ? ' The hours planner sets the days that say “Planned hours”; a day you mark keeps your hours, whatever it says.' : '');
     $('edit-undo').disabled = !undos.length;
     $('edit-clear').textContent = L.clear;
     $('edit-clear').disabled = !list.length;
@@ -301,6 +307,7 @@
     });
     box.appendChild(ul);
   }
+  function hasPlans() { return Object.keys(plans).some(function (d) { return d >= clock.date; }); }
   function setWhat(what) { editWhat = what; say(''); draw(); }
   $('edit-hours').addEventListener('click', function () { setWhat('hours'); });
   $('edit-karts').addEventListener('click', function () { setWhat('karts'); });
@@ -626,7 +633,7 @@
       var b = $('tab-' + it.kind), on = it.kind === tab, ahead = cal.daysBetween(clock.date, date), n;
       b.setAttribute('aria-selected', String(on));
       b.tabIndex = on ? 0 : -1;
-      b.lastChild.textContent = !openOn(date) && it.kind !== 'prices' ? trap.opensWords(opens) : !it.ready ? 'Opening soon' : trap.shut(it, dayOf(date)) ? 'Closed this day' : it.kind === 'prices' ? 'What it costs' : it.kind === 'league' ? (nights(date).length ? 'On this day' : 'Enter a team') : it.rule && !it.rule.units ? 'Walk in' :
+      b.lastChild.textContent = !openOn(date) && it.kind !== 'prices' ? trap.opensWords(opens) : !it.ready ? 'Opening soon' : (dayOf(date).shut && it.kind !== 'prices' && it.kind !== 'league') || trap.shut(it, dayOf(date)) ? 'Closed this day' : it.kind === 'prices' ? 'What it costs' : it.kind === 'league' ? (nights(date).length ? 'On this day' : 'Enter a team') : it.rule && !it.rule.units ? 'Walk in' :
         ahead < 0 ? 'Over' : ahead > windowOf(it).bookAheadDays ? 'Books later' :
           it.kind === 'group' && E && !companiesOn(date) ? 'Weekdays only' :
           (n = freeOn(it, date)) ? (it.kind === 'escape' ? plural(n, 'game') : plural(n, 'time')) + ' free' : 'Nothing left';
@@ -644,7 +651,9 @@
     var sub = $('day-sub');
     sub.textContent = '';
     sub.appendChild(el('span', 'day-badge day-' + day.kind, day.kind === 'holiday' ? 'Holiday week: ' + day.holiday : KIND_WORD[day.kind] + (day.kind === 'extended' || day.kind === 'full' ? ', by you' : '')));
-    sub.appendChild(document.createTextNode((ahead === 0 ? 'Today, ' : ahead === 1 ? 'Tomorrow, ' : '') + (open ? (ahead === 0 || ahead === 1 ? 'open ' : 'Open ') : ahead === 0 || ahead === 1 ? 'planned hours ' : 'Planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' : '')));
+    if (day.planned) sub.appendChild(el('span', 'plan-mark', 'Planned hours'));
+    var when = ahead === 0 ? 'Today, ' : ahead === 1 ? 'Tomorrow, ' : '', words = (day.shut ? '' : open ? 'open ' : 'planned hours ') + trap.hoursWords(day);
+    sub.appendChild(document.createTextNode((when ? when + words : words.charAt(0).toUpperCase() + words.slice(1)) + (day.planned ? ' (ordinarily ' + trap.hoursWords(day.was) + ')' : '') + (day.karts ? ', karts run' : '')));
     $('view-book').setAttribute('aria-pressed', String(!whole));
     $('view-day').setAttribute('aria-pressed', String(whole));
     $('sched').hidden = !whole; $('tabs').hidden = $('panel').hidden = whole;
@@ -662,6 +671,7 @@
     $('day-note').hidden = open || !it.ready || it.kind === 'league' || it.kind === 'prices';
     if (!open) $('day-note').textContent = trap.opensWords(opens, true) + '. These are the planned times: nothing can be booked for this day.';
     if (!it.ready) { box.appendChild(el('p', 'big-note', 'Opening soon. You will be able to book it here as soon as it opens in the game.')); return; }
+    if (day.shut && it.kind !== 'prices' && it.kind !== 'league') { $('day-note').hidden = $('passes').hidden = true; box.appendChild(el('p', 'big-note', SHUT_WORDS)); return; }
     if (trap.shut(it, day)) { box.appendChild(el('p', 'big-note', closedWords(date))); return; }
     if (it.kind === 'prices') { $('panel-sub').textContent = 'What visitors pay. It is your building, so your own bookings are free.'; pricePanel(box); if (held) focusSlot(held); return; }
     if (it.kind === 'league') { $('panel-sub').textContent = 'One night a week each, the same teams and drivers all season.'; leaguePanel(box, date); if (held) focusSlot(held); return; }
@@ -703,6 +713,7 @@
       }));
     });
   }
+  var SHUT_WORDS = 'Closed all day: the hours planner keeps it shut. To open it, mark the day yourself under Edit hours.';
   function closedWords(date) {
     var next = trap.nextKartDay(H, date, kartDays, opens);
     return (date === clock.date ? 'Closed today' : 'Closed this day') + ': ' + (next ? 'next open ' + cal.dayLabel(next, { long: true }) + '.' : 'the karts run at weekends and in holiday weeks.');
@@ -722,7 +733,7 @@
   var GAME_DAY = '/midtown_theater_gms/assets/trapdoor/schedule.js', gameDay = null, files = null;
   function gameList(date) {
     if (!gameDay) return null;
-    try { var a = gameDay(date, files, { extended: extended, kartDays: kartDays, kartLayouts: choices, preview: true }); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; }
+    try { var a = gameDay(date, files, { extended: set().extended, kartDays: kartDays, kartLayouts: choices, preview: true }); return Array.isArray(a) && a.length ? a : null; } catch (e) { return null; }
   }
   function daySchedule(date, day) {
     return dayCore.scheduleFor({
@@ -779,10 +790,12 @@
     return li;
   }
   function renderSchedule(date, day) {
-    var open = openOn(date), list = daySchedule(date, day), today = date === clock.date, now = today ? clock.min : null;
+    var shut = !!day.shut, open = openOn(date), list = shut ? [] : daySchedule(date, day), today = date === clock.date, now = today ? clock.min : null;
     var mine = list.filter(function (e) { return e.kind === 'mine'; }), rows = dayCore.rowsOf(list);
     var head = $('sched-head'), box = $('sched-body'), chips = $('sched-floors');
-    head.textContent = open ? 'Everything that happens' : 'A planned day';
+    head.textContent = shut ? 'Closed all day' : open ? 'Everything that happens' : 'A planned day';
+    document.querySelector('.sched-tools').hidden = shut;
+    if (shut) { $('sched-sub').textContent = SHUT_WORDS; box.textContent = ''; return; }
     if (!open) head.appendChild(el('span', 'soon-tag', trap.opensWords(opens)));
     var sub = $('sched-sub');
     sub.textContent = (open ? '' : 'The Trapdoor is not open yet. This is how the day will run. ') + (day.karts ? '' : 'Go-karts: ' + closedWords(date).replace(/^C/, 'c') + ' ') +
@@ -1061,7 +1074,8 @@
   function draw() {
     refresh();
     signature = mark();
-    $('intro').textContent = !openOn(clock.date) ? trap.opensWords(opens, true) : 'Today it is open ' + trap.hoursWords(dayOf(clock.date)) + '.';
+    $('intro').textContent = !openOn(clock.date) ? trap.opensWords(opens, true) : (dayOf(clock.date).shut ? 'Today it is ' : 'Today it is open ') + trap.hoursWords(dayOf(clock.date)) + '.';
+    $('key-plan').hidden = !hasPlans();
     $('soon').hidden = $('key-planned').hidden = openOn(clock.date);
     $('soon-title').textContent = trap.opensWords(opens, true) + '.';
     $('soon-text').textContent = 'The Trapdoor is not open yet. The calendar shows the hours planned for it, and ' + (opens ? 'you can book for that day onwards.' : 'nothing can be booked until there is an opening date.');

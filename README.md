@@ -190,6 +190,12 @@ The letter beside the little kart on the calendar says which. To change a day, o
 **As scheduled**, **A**, **B** or **C**; or, for several days, press **Edit hours**, then **Track**, pick one and click the days. A day you changed
 has a purple edge and says "Your choice". Undo and **Clear all my track choices** work as for the others.
 
+### The hours planner
+
+When you own the hours planner in the game, the days it has set say **Planned hours** and show them, with the ordinary hours beside them when you open the day.
+Booking and the whole day follow. A day you mark under **Edit hours** keeps your hours, whatever the planner says; take the mark off and the planner's come back.
+A weekend or holiday day the planner changed can be marked too, to keep its long hours. The page only reads the plan (`midtown.trapdoor.planned`); the game writes it.
+
 ### Booking
 
 Click a day, pick a tab (escape rooms, bowling, axes and darts, laser tag, mini golf, go-karts, climbing, virtual reality, party rooms), click a green time, say how many people,
@@ -237,6 +243,7 @@ For the game side, all in localStorage, dates and times on the device's own cloc
 | Key | Who writes it | What it is |
 | --- | --- | --- |
 | `midtown.trapdoor.extended` | this page | `["YYYY-MM-DD", "YYYY-MM-DD full", …]`, in order: the plain date keeps the weekend's hours, `full` a full weekday's |
+| `midtown.trapdoor.planned` | the game only | the hours planner's days, minutes after midnight: `{"days": {"YYYY-MM-DD": {"open", "close"} or {"shut": 1} or {"same": 1}}}` |
 | `midtown.trapdoor.member` | this page and the game | `{"since": "YYYY-MM-DD"}`: your own free membership card; no key, no card |
 | `midtown.trapdoor.leagues` | this page and the game | `{"bowling": {"team", "since": "YYYY-MM-DD"} or null, "karts": {"name", "since"} or null}` |
 | `midtown.trapdoor.kartDays` | this page | `["YYYY-MM-DD", …]`, the go-karts' extra days, in order, at most 400 |

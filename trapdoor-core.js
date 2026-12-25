@@ -95,19 +95,48 @@
   }
 
   /* What a day is: { open, close, kind, holiday }, and karts (do they run?) when kartDays is given.
+     plans: the hours planner's days (readPlans); a day it has hours for gets planned: true and was (the
+     ordinary { open, close }), and shut: true when it stays shut. A day he marked himself keeps his hours.
        kind   'holiday', 'weekend', 'extended' or 'full' (weekdays on his list: "2027-01-06" keeps the
               weekend hours, "2027-01-06 full" a full weekday's), 'summer' (a weekday of the school summer
               holidays, open in the daytime already, so "full" does nothing to it) or 'weekday' */
   var FULL = ' full';
-  function dayOf(H, date, extended, kartDays) {
+  function dayOf(H, date, extended, kartDays, plans) {
     var h = holidayOf(H, date);
     var kind = h ? 'holiday' : H.weekendDays.indexOf(cal.weekday(date)) >= 0 ? 'weekend' :
       extended.indexOf(date) >= 0 ? 'extended' : inSummer(H, date) ? 'summer' : H.full && extended.indexOf(date + FULL) >= 0 ? 'full' : 'weekday';
     var q = kind === 'weekday' ? H.own[cal.weekday(date)] || H.weekday : kind === 'summer' ? H.summer.own[cal.weekday(date)] || H.summer : kind === 'full' ? H.full : H.weekend;
     var day = { open: q.open, close: q.close, kind: kind, holiday: h };
     if (kartDays) day.karts = kartsRun(H, date, kartDays);
+    var p = plans && plans[date];
+    if (p && kind !== 'full' && extended.indexOf(date) < 0) {
+      day.planned = true; day.was = { open: q.open, close: q.close };
+      if (p.shut) { day.shut = true; day.close = day.open; day.karts = false; } else { day.open = p.open; day.close = p.close; }
+    }
     return day;
   }
+
+  /* ---------- the hours planner ---------- */
+  // Once he has bought it the game settles the hours of today and the days ahead, and keeps them in
+  // PLAN_KEY: { days: { '2027-01-06': { open: 600, close: 1380 } or { shut: 1 } or { same: 1 } … } }, minutes
+  // after midnight. Read as the game reads it (its extras/planner.js, parsePlans): → { date: { open, close }
+  // or { shut: true } }, days with their ordinary hours left out. Whatever is there counts, on or off: when he
+  // switches it off the game takes out the days that go back. Nothing here writes it.
+  var PLAN_KEY = 'midtown.trapdoor.planned';
+  function readPlans(text) {
+    var j, out = {};
+    try { j = typeof text === 'string' && text.length < 2e6 ? JSON.parse(text) : null; } catch (e) { j = null; }
+    if (!isObj(j) || !isObj(j.days)) return out;
+    Object.keys(j.days).slice(0, 4000).forEach(function (d) {
+      var p = j.days[d];
+      if (!dates.isRealDate(d) || !isObj(p)) return;
+      if (p.shut) out[d] = { shut: true };
+      else if (isWhole(p.open, 0) && isWhole(p.close, 1) && p.open <= 1439 && p.close <= 1440 && p.close > p.open) out[d] = { open: p.open, close: p.close };
+    });
+    return out;
+  }
+  // The same as the game's hours.js wants them, beside the extended days: "2027-01-06 plan 600-1380".
+  function planEntries(plans) { return Object.keys(plans).map(function (d) { return d + ' plan ' + (plans[d].shut ? 'shut' : plans[d].open + '-' + plans[d].close); }); }
 
   /* ---------- the go-karts' days ---------- */
   // The karts run at weekends, in holiday weeks and on the days he marks. Extended hours do not start
@@ -230,7 +259,7 @@
     function day(md) { return cal.dayLabel('2024-' + md, { long: true }).split(' ').slice(1, 3).join(' '); }
     return H.summer ? day(H.summer.from) + ' to ' + day(H.summer.to) + ': ' + blockWords(H.summer, H.summer.own) : '';
   }
-  function hoursWords(q) { return clock(q.open) + ' to ' + clock(q.close); }
+  function hoursWords(q) { return q.shut ? 'closed all day' : clock(q.open) + ' to ' + clock(q.close); }
 
   /* ---------- the extended days ---------- */
   // The usable days in the saved text, in order, each once; [] if it is missing or damaged. With full,
@@ -246,9 +275,14 @@
 
   /* Gives a weekday other hours, or with the same choice again its normal ones back.
        full   true for a full weekday's hours, false for the weekend's
-     Returns { problem } (nothing changes) or { list, on }. */
-  function toggleDay(H, date, extended, today, full) {
+     A weekend or holiday day has the long hours already, unless the planner gave it others: then marking it
+     keeps it to them. Returns { problem } (nothing changes) or { list, on }. */
+  function toggleDay(H, date, extended, today, full, plans) {
     var day = dayOf(H, date, extended), label = cal.dayLabel(date, { long: true }), entry = full ? date + FULL : date;
+    if ((day.kind === 'holiday' || day.kind === 'weekend') && date >= today && (extended.indexOf(date) >= 0 || (plans && plans[date]))) {
+      if (full) return { problem: label + ' is a day of long hours: pick “Long hours” to keep it to them whatever the planner says.' };
+      return switchIn(extended, date, H.max) || { problem: 'That is as many extended days as the game can keep (' + H.max + ').' };
+    }
     if (day.kind === 'holiday') return { problem: label + ' is in a holiday week (' + day.holiday + '), so it has the long hours already.' };
     if (day.kind === 'weekend') return { problem: label + ' is a weekend day, so it has the long hours already.' };
     if (date < today) return { problem: label + ' is over, so its hours stay as they were.' };
@@ -481,7 +515,7 @@
 
   var api = {
     KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, summerWords: summerWords, isLong: isLong, clock: clock,
-    readExtended: readExtended, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
+    readExtended: readExtended, PLAN_KEY: PLAN_KEY, readPlans: readPlans, planEntries: planEntries, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
     LAYOUT_KEY: LAYOUT_KEY, LAYOUT_MAX: LAYOUT_MAX, LAYOUTS: LAYOUTS, layoutOf: layoutOf, readLayouts: readLayouts, chooseLayout: chooseLayout,
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,
     readOpens: readOpens, isOpen: isOpen, opensWords: opensWords, difference: difference, undoChange: undoChange,
