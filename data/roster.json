@@ -6,8 +6,8 @@
   "breakShort": 20,
   "breakLong": 30,
   "longFrom": 6.5,
-  "note": "minutes. The early shift comes 30 minutes before the doors open; the late shift half an hour before the middle of the day; a break is 20 minutes, 30 in a shift longer than six and a half hours. swap (on a role): minutes from the middle of the day at which that team changes over, so the building never changes over all at once. oneShift: on a day open this many hours or fewer there is one team, not two, and nobody changes over",
-  "oneShift": 4,
+  "note": "minutes. The early shift comes 30 minutes before the doors open; the late shift half an hour before the middle of the day; a break is 20 minutes, 30 in a shift longer than six and a half hours. swap (on a role): minutes from the middle of the day at which that team changes over, so the building never changes over all at once. oneShift: on a day open this many hours or fewer (every ordinary weekday evening, Fridays to 11:00 pm too) there is one team, not two, and nobody changes over",
+  "oneShift": 7,
   "earlyMost": 6
  },
  "roles": [
@@ -134,6 +134,7 @@
    "name": "Café",
    "floor": "f1",
    "weekday": 3,
+   "one": 2,
    "evening": 2,
    "weekend": 6,
    "rate": 21,
@@ -262,6 +263,7 @@
    "floor": "f5",
    "for": "axe",
    "weekday": 3,
+   "one": 4,
    "breaks": 1,
    "weekend": 4,
    "rate": 19,

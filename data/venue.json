@@ -1,5 +1,5 @@
 {
- "opens": null,
+ "opens": "2026-12-25",
  "floors": [
   {
    "id": "b1",
@@ -328,7 +328,7 @@
   }
  },
  "leagues": {
-  "note": "one night a week each, a season of so many weeks from the week the building opens (assets/trapdoor/extras/leagues.js). day: 2 is Tuesday; the kart league has the week's first day with the karts out. lanes: units; his: the lane kept for him when he has entered. The last of each list gives up its place to him. price: a head a night",
+  "note": "one night a week each, a season of so many weeks from the first Monday the building is open (assets/trapdoor/extras/leagues.js). day: 2 is Tuesday; the kart league has the week's first day with the karts out. lanes: units; his: the lane kept for him when he has entered. The last of each list gives up its place to him. price: a head a night",
   "weeks": 14,
   "bowling": {
    "name": "The Tuesday League",

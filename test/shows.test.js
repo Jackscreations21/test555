@@ -13,31 +13,38 @@ function test(name, fn) {
 }
 var LIST = shows.readShows(JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'other-shows.json'), 'utf8'))), B = LIST.filter(function (s) { return s.id === 'beetlejuice'; })[0];
 
-test('Beetlejuice opens on Saturday 2 January 2027: nothing before, only the evening that day', function () {
-  eq(shows.curtains(B, '2027-01-01'), []); eq(shows.curtains(B, '2026-12-26'), []); eq(shows.curtains(B, '2027-01-02'), ['19:30']);
+test('Beetlejuice opens on Friday 25 December 2026: nothing before, only the evening that day', function () {
+  eq(shows.curtains(B, '2026-12-24'), []); eq(shows.curtains(B, '2026-12-20'), []); eq(shows.curtains(B, '2026-12-25'), ['19:30']);
 });
 test('then every evening at 7:30 pm, with 2:00 pm matinees on Saturdays and Sundays', function () {
-  eq(shows.curtains(B, '2027-01-03'), ['14:00', '19:30']); eq(shows.curtains(B, '2027-01-09'), ['14:00', '19:30']);
+  eq(shows.curtains(B, '2026-12-26'), ['14:00', '19:30']); eq(shows.curtains(B, '2027-01-09'), ['14:00', '19:30']);
   for (var d = '2027-01-04'; d <= '2027-01-08'; d = dates.addDays(d, 1)) eq(shows.curtains(B, d), ['19:30']);
   for (var n = 0, e = '2027-01-01'; e <= '2027-01-31'; e = dates.addDays(e, 1)) n += shows.curtains(B, e).length;
-  assert.strictEqual(n, 30 + 9);   // 30 evenings; five Sundays and four Saturdays
+  assert.strictEqual(n, 31 + 10);   // 31 evenings; five Saturdays and five Sundays
 });
 function show(id) { return LIST.filter(function (s) { return s.id === id; })[0]; }
-test('Hamilton: from Friday 1 January at 8:00 pm, 2:30 pm at weekends', function () {
-  var h = show('hamilton'); eq(['2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03', '2027-01-04'].map(function (d) { return shows.curtains(h, d); }), [[], ['20:00'], ['14:30', '20:00'], ['14:30', '20:00'], ['20:00']]);
+test('Hamilton: from Friday 25 December at 8:00 pm, 2:30 pm at weekends', function () {
+  var h = show('hamilton'); eq(['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28'].map(function (d) { return shows.curtains(h, d); }), [[], ['20:00'], ['14:30', '20:00'], ['14:30', '20:00'], ['20:00']]);
 });
-test('The Heist: from Sunday 17 January at 7:00 pm, no matinee that day, 1:00 pm at weekends after', function () {
-  var h = show('heist'); eq(['2027-01-16', '2027-01-17', '2027-01-18', '2027-01-23', '2027-01-24'].map(function (d) { return shows.curtains(h, d); }), [[], ['19:00'], ['19:00'], ['13:00', '19:00'], ['13:00', '19:00']]);
+test('on New Year\'s Eve Hamilton and Beetlejuice play; The Understudy is dark', function () {
+  eq(shows.byShow(LIST, '2026-12-31').map(function (x) { return [x.show.id, x.curtains.join()]; }), [['hamilton', '20:00'], ['beetlejuice', '19:30']]);
+  var own = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'schedule.json'), 'utf8')).performances; assert.ok(!own.some(function (p) { return p.date === '2026-12-31'; }));
+});
+test('only the evening on an opening day, even at a weekend', function () {
+  eq(shows.curtains(Object.assign({}, B, { opens: '2027-01-02' }), '2027-01-02'), ['19:30']);
+});
+test('The Heist: from Friday 1 January at 7:00 pm, 1:00 pm at weekends', function () {
+  var h = show('heist'); eq(['2026-12-31', '2027-01-01', '2027-01-04', '2027-01-02', '2027-01-03'].map(function (d) { return shows.curtains(h, d); }), [[], ['19:00'], ['19:00'], ['13:00', '19:00'], ['13:00', '19:00']]);
 });
 test('each show is one entry a day with its times, in a colour of its own', function () {
   eq(shows.byShow(LIST, '2027-01-23').map(function (x) { return [x.show.id, x.curtains.join(), shows.color(x.show)]; }), [['hamilton', '14:30,20:00', 'purple'], ['beetlejuice', '14:00,19:30', 'green'], ['heist', '13:00,19:00', 'red']]);
-  eq(shows.byShow(LIST, '2027-01-01').length, 1); eq(shows.byShow(LIST, '2026-12-30'), []);
+  eq([shows.byShow(LIST, '2027-01-01').length, shows.byShow(LIST, '2026-12-30').length], [3, 2]); eq(shows.byShow(LIST, '2026-12-24'), []);
 });
 test('a dark date has nothing', function () { eq(shows.curtains(Object.assign({}, B, { dark: ['2027-01-09'] }), '2027-01-09'), []); });
 test('a day\'s performances are in order, each with its own id', function () {
   eq(shows.on([B], '2027-01-03').map(function (p) { return [p.id, p.curtain]; }), [['beetlejuice-2027-01-03-matinee', '14:00'], ['beetlejuice-2027-01-03-evening', '19:30']]);
 });
-test('in words, with am and pm', function () { assert.strictEqual(shows.words(B), 'From Saturday 2 January 2027, every evening at 7:30 pm, and at 2:00 pm too on Saturday and Sunday (only the evening on the opening day).'); });
+test('in words, with am and pm', function () { assert.strictEqual(shows.words(B), 'From Friday 25 December 2026, every evening at 7:30 pm, and at 2:00 pm too on Saturday and Sunday (only the evening on the opening day).'); });
 test('a damaged file or show is left out', function () { eq(shows.readShows(null), []); eq(shows.readShows({ shows: [null, {}, Object.assign({}, B, { opens: '2027-02-30' }), Object.assign({}, B, { evening: '7:30' })] }), []); });
 
 if (process.argv[2]) test('GAME: the opening day, the dark dates and the times are midtown.html\'s', function () {

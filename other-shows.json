@@ -1,8 +1,8 @@
 {
   "note": "Shows at the other theatres, drawn on the calendar in theatres.html beside The Understudy (which has its own dates in schedule.json, the file the game reads). A show here plays every evening from its opening day, with a matinee on matinee_days (0 is Sunday, 6 Saturday), but only the evening on the opening day itself. dark: dates it does not play. The dates and times are the game's own: OPENINGS, DARK_DATES and HOUSES in midtown.html. Times are 24-hour here and shown as am and pm. short: the name on the calendar's chips; color: green, purple or red.",
   "shows": [
-    { "id": "hamilton", "title": "Hamilton", "theater": "House 1, the Midtown", "opens": "2027-01-01", "evening": "20:00", "matinee": "14:30", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 160, "color": "purple" },
-    { "id": "beetlejuice", "title": "Beetlejuice", "theater": "Carol Morsani Hall", "opens": "2027-01-02", "evening": "19:30", "matinee": "14:00", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 150, "color": "green" },
-    { "id": "heist", "title": "The Heist at Pemberton's", "short": "The Heist", "theater": "Theatre 2, the Midtown", "opens": "2027-01-17", "evening": "19:00", "matinee": "13:00", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 45, "color": "red" }
+    { "id": "hamilton", "title": "Hamilton", "theater": "House 1, the Midtown", "opens": "2026-12-25", "evening": "20:00", "matinee": "14:30", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 160, "color": "purple" },
+    { "id": "beetlejuice", "title": "Beetlejuice", "theater": "Carol Morsani Hall", "opens": "2026-12-25", "evening": "19:30", "matinee": "14:00", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 150, "color": "green" },
+    { "id": "heist", "title": "The Heist at Pemberton's", "short": "The Heist", "theater": "Theatre 2, the Midtown", "opens": "2027-01-01", "evening": "19:00", "matinee": "13:00", "matinee_days": [6, 0], "dark": [], "doors_minutes_before": 30, "running_minutes": 45, "color": "red" }
   ]
 }

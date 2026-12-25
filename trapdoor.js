@@ -78,6 +78,8 @@
   function playOf(kind) { var it = item(kind); return it && it.rule ? it.rule.play : 0; }
   function packages(date, p) { return E.starts(p, date, set(), others, playOf); }
   function companies(date, g, players) { return E.groupStarts(g, date, set(), others, playOf, players, clock); }
+  // Is it a day companies can come at all?
+  function companiesOn(date) { return E.companies.options.some(function (g) { return companies(date, g).length > 0; }); }
   function priceOf(kind, date, start) { return trap.priceOf(prices, kind, dayOf(date), date, start); }
   function nights(date) { return E ? E.nights(date, set()) : []; }
   function layoutOf(date) { return trap.layoutOf(H, date, kartDays, choices); }
@@ -626,6 +628,7 @@
       b.tabIndex = on ? 0 : -1;
       b.lastChild.textContent = !openOn(date) && it.kind !== 'prices' ? trap.opensWords(opens) : !it.ready ? 'Opening soon' : trap.shut(it, dayOf(date)) ? 'Closed this day' : it.kind === 'prices' ? 'What it costs' : it.kind === 'league' ? (nights(date).length ? 'On this day' : 'Enter a team') : it.rule && !it.rule.units ? 'Walk in' :
         ahead < 0 ? 'Over' : ahead > windowOf(it).bookAheadDays ? 'Books later' :
+          it.kind === 'group' && E && !companiesOn(date) ? 'Weekdays only' :
           (n = freeOn(it, date)) ? (it.kind === 'escape' ? plural(n, 'game') : plural(n, 'time')) + ' free' : 'Nothing left';
     });
     $('panel').setAttribute('aria-labelledby', 'tab-' + tab);
@@ -674,7 +677,7 @@
     }
     if (it.kind === 'escape') escapePanel(box, date, day); else if (it.kind === 'package') packagePanel(box, date); else if (it.kind === 'group') groupPanel(box, date); else timesPanel(box, it, date);
     if (ahead < 0) box.insertBefore(el('p', 'big-note', 'This day is over.'), box.firstChild);
-    else if (open && !later && !freeOn(it, date)) box.insertBefore(el('p', 'big-note', 'Nothing left to book this day.'), box.firstChild);
+    else if (open && !later && !freeOn(it, date) && !(it.kind === 'group' && E && !companiesOn(date))) box.insertBefore(el('p', 'big-note', 'Nothing left to book this day.'), box.firstChild);
     if (held) focusSlot(held);
   }
   // The wristbands, under everything they are good for. The game sells them at the ticket desk only: a
