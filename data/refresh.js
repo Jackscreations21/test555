@@ -16,7 +16,7 @@ write('complex.json', { names: { recommended: c.names.recommended }, rooms: c.ro
 write('schedule.json', read('escape-rooms/schedule.json'));
 
 var h = read('trapdoor/hours.json');
-write('hours.json', { weekday: h.weekday, fullWeekday: h.fullWeekday, weekend: h.weekend, summer: h.summer, weekendDays: h.weekendDays, holidayWeeks: h.holidayWeeks, extended: h.extended });
+write('hours.json', { weekday: h.weekday, fullWeekday: h.fullWeekday, weekend: h.weekend, summer: h.summer, weekendDays: h.weekendDays, holidayWeeks: h.holidayWeeks, matinees: h.matinees, extended: h.extended });
 
 var k = read('trapdoor/karts/site.json');
 write('site.json', { layouts: { list: k.layouts.list } });

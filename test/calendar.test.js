@@ -33,8 +33,10 @@ function on(s, date) { return cal.showsOn(s, date).map(function (p) { return p.c
 test('viewer zone really is Tokyo in this run', function () {
   assert.strictEqual(new Date(Date.UTC(2027, 0, 1)).getTimezoneOffset(), -540);
 });
-test('the real file validates clean, 53 performances', function () {
-  assert.strictEqual(clean(real).good.length, 53);
+// The counts below are from the file as it is, so changing its dates does not break the tests.
+var ALL = real.performances.length;
+test('the real file validates clean, every performance', function () {
+  assert.strictEqual(clean(real).good.length, ALL);
 });
 test('31 Dec 2026 has no show, 21 Dec has one (opening night), weekends have two', function () {
   var m = cal.byDate(core.validate(real).good);
@@ -176,7 +178,7 @@ test('add: evening on New Year\'s Eve; text; validates', function () {
   assert.strictEqual(r.op.text, 'Added Thu 31 Dec 7:30 pm evening');
   assert.strictEqual(cal.applyOp(s, r.op), null);
   assert.deepStrictEqual(on(s, '2026-12-31'), ['19:30']);
-  assert.strictEqual(clean(s).good.length, 54);
+  assert.strictEqual(clean(s).good.length, ALL + 1);
 });
 test('add: matinee text matches the plain-words style', function () {
   var s = fresh(), book = new cal.IdBook([s.performances]);
@@ -197,8 +199,8 @@ test('remove: text and result', function () {
   var r = cal.planRemove(s, '2026-12-30-evening');
   assert.strictEqual(r.op.text, 'Removed Wed 30 Dec 7:30 pm evening');
   cal.applyOp(s, r.op);
-  assert.deepStrictEqual(on(s, '2026-12-30'), []);
-  assert.strictEqual(clean(s).good.length, 52);
+  assert.deepStrictEqual(on(s, '2026-12-30'), ['14:00']);   // the holiday matinee stays
+  assert.strictEqual(clean(s).good.length, ALL - 1);
 });
 test('30 minutes earlier / later, and across midnight', function () {
   var s = fresh();
@@ -242,7 +244,7 @@ test('dark day removes every show that day in one step', function () {
   cal.applyOp(s, r.op);
   assert.deepStrictEqual(on(s, '2027-01-02'), []);
   assert.ok(cal.planDarkDay(s, '2026-12-31').error);
-  assert.strictEqual(clean(s).good.length, 51);
+  assert.strictEqual(clean(s).good.length, ALL - 2);
 });
 
 /* ---------- many at once ---------- */
@@ -254,7 +256,7 @@ test('bulk add: every Wednesday 2:00 pm from 6 Jan to 27 Jan; preview lists adds
   assert.deepStrictEqual(r.skipped.map(function (a) { return a.date; }), ['2027-01-13']);
   assert.strictEqual(r.op.text, 'Added 3 matinees at 2:00 pm: every Wednesday from Wed 6 Jan to Wed 27 Jan');
   cal.applyOp(s, r.op);
-  assert.strictEqual(clean(s).good.length, 57);
+  assert.strictEqual(clean(s).good.length, ALL + 4);
 });
 test('bulk add: two weekdays, ids unique within the batch and against the session', function () {
   var s = fresh(), book = new cal.IdBook([s.performances]);
@@ -275,10 +277,11 @@ test('bulk add refuses bad input in plain words', function () {
 test('remove every show between two dates (New Year week)', function () {
   var s = fresh();
   var r = cal.planRemoveRange(s, '2026-12-28', '2027-01-03');
-  assert.strictEqual(r.removes.length, 8);
-  assert.strictEqual(r.op.text, 'Removed every show from Mon 28 Dec to Sun 3 Jan (8 shows)');
+  var n = real.performances.filter(function (p) { return p.date >= '2026-12-28' && p.date <= '2027-01-03'; }).length;
+  assert.strictEqual(r.removes.length, n);
+  assert.strictEqual(r.op.text, 'Removed every show from Mon 28 Dec to Sun 3 Jan (' + n + ' shows)');
   cal.applyOp(s, r.op);
-  assert.strictEqual(clean(s).good.length, 45);
+  assert.strictEqual(clean(s).good.length, ALL - n);
   assert.ok(cal.planRemoveRange(s, '2026-12-28', '2027-01-03').error);
 });
 test('remove all matinees on Sunday', function () {
@@ -289,7 +292,7 @@ test('remove all matinees on Sunday', function () {
   cal.applyOp(s, r.op);
   assert.deepStrictEqual(on(s, '2027-01-03'), ['19:30']);
   assert.deepStrictEqual(on(s, '2027-01-02'), ['14:00', '19:30']);
-  assert.strictEqual(clean(s).good.length, 47);
+  assert.strictEqual(clean(s).good.length, ALL - 6);
 });
 test('selection: add evenings to several days, then remove them', function () {
   var s = fresh(), book = new cal.IdBook([s.performances]);
@@ -297,11 +300,11 @@ test('selection: add evenings to several days, then remove them', function () {
   var r = cal.planSelectionAdd(s, days, '19:30', book.taken);
   assert.strictEqual(r.op.text, 'Added 3 evenings at 7:30 pm on Thu 31 Dec, Thu 4 Feb, Fri 5 Feb');
   cal.applyOp(s, r.op);
-  assert.strictEqual(clean(s).good.length, 56);
+  assert.strictEqual(clean(s).good.length, ALL + 3);
   var x = cal.planSelectionRemove(s, ['2026-12-31', '2027-01-02']);
   assert.strictEqual(x.removes.length, 3);
   cal.applyOp(s, x.op);
-  assert.strictEqual(clean(s).good.length, 53);
+  assert.strictEqual(clean(s).good.length, ALL);
 });
 
 /* ---------- the list of unsaved changes, undo ---------- */
@@ -344,7 +347,7 @@ test('the file that would be committed: same layout, validates, commit message i
   var text = kit.fileText(s);
   var back = JSON.parse(text);
   clean(back);
-  assert.strictEqual(back.performances.length, 53);
+  assert.strictEqual(back.performances.length, ALL);
   assert.ok(text.indexOf('    {"id": "2027-02-06-matinee", "date": "2027-02-06", "curtain": "14:00"}') >= 0);
   assert.ok(text.indexOf('2026-12-30-evening') < 0);
   // unchanged file round-trips byte for byte

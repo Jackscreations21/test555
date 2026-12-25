@@ -11,7 +11,8 @@ The online schedule for **The Understudy** at the Van Wezel Performing Arts Hall
 
 The calendar also shows what plays at the other theatres, each in its own colour: **Hamilton** (from Friday 25 December 2026, 8:00 pm, weekend matinees 2:30 pm),
 **Beetlejuice** (from the same day, 7:30 pm and 2:00 pm) and **The Heist at Pemberton's** (from Friday 1 January 2027, 7:00 pm and 1:00 pm). They play by a rule, not
-a list of dates: every evening, with matinees on Saturdays and Sundays after the opening day. The rules are in `other-shows.json`; the game has its own copy in
+a list of dates: every evening, with matinees on Saturdays, Sundays and every day of a holiday week after the opening day (the holiday weeks are the game's, in its
+`assets/trapdoor/hours.json`). The Understudy's own holiday matinees are dates in `schedule.json` like any other. The rules are in `other-shows.json`; the game has its own copy in
 `midtown.html`, so change both (`node test/shows.test.js <path to midtown_theater_gms>` says if they differ). The showtime editor changes only The Understudy.
 
 **The page:** https://jackscreations21.github.io/test555/theatres.html

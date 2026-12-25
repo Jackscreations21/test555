@@ -39,6 +39,7 @@
       summer: inYear ? { open: su.open, close: su.close, own: ownDays(s), name: String(s.name || 'Summer holidays'), from: s.from, to: s.to } : null,   // (the school holidays: weekdays open in the daytime)
       full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
       weekendDays: Array.isArray(file.weekendDays) ? file.weekendDays : [6, 0],
+      matineesFrom: isObj(file.matinees) && dates.isRealDate(file.matinees.from) ? file.matinees.from : null,   // (the theatres: from when every day of a holiday week has a matinee)
       holidayWeeks: Array.isArray(file.holidayWeeks) ? file.holidayWeeks.filter(isObj) : [],
       key: typeof x.key === 'string' && x.key ? x.key : 'midtown.trapdoor.extended',
       max: whole(x.max, 1, 400)
@@ -93,6 +94,9 @@
     var w = weeksOf(H, y).concat(weeksOf(H, y - 1)).filter(function (h) { return date >= h.from && date <= h.to; })[0];
     return w ? w.name : null;
   }
+
+  // For the theatres: the holiday week that gives a date a matinee whatever the day of the week, or null.
+  function matineeOn(H, date) { return H.matineesFrom && date >= H.matineesFrom ? holidayOf(H, date) : null; }
 
   /* What a day is: { open, close, kind, holiday }, and karts (do they run?) when kartDays is given.
      plans: the hours planner's days (readPlans); a day it has hours for gets planned: true and was (the
@@ -514,7 +518,7 @@
   }
 
   var api = {
-    KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, summerWords: summerWords, isLong: isLong, clock: clock,
+    KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, matineeOn: matineeOn, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, summerWords: summerWords, isLong: isLong, clock: clock,
     readExtended: readExtended, PLAN_KEY: PLAN_KEY, readPlans: readPlans, planEntries: planEntries, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
     LAYOUT_KEY: LAYOUT_KEY, LAYOUT_MAX: LAYOUT_MAX, LAYOUTS: LAYOUTS, layoutOf: layoutOf, readLayouts: readLayouts, chooseLayout: chooseLayout,
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,

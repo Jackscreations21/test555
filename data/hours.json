@@ -100,6 +100,9 @@
    }
   }
  ],
+ "matinees": {
+  "from": "2026-12-25"
+ },
  "extended": {
   "key": "midtown.trapdoor.extended",
   "shape": "a JSON array of 'YYYY-MM-DD' in localStorage, written by the website: those days keep weekend hours; written 'YYYY-MM-DD full' the day keeps a full weekday's (10:00 am to 8:00 pm)",

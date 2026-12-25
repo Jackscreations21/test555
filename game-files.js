@@ -1,5 +1,5 @@
 /* Fetches the game's own files from its site (the same origin as this one on github.io), or the saved
-   copies in data/ when they cannot be reached. Shared by index.html (front.js) and trapdoor.html. */
+   copies in data/ when they cannot be reached. Shared by index.html (front.js), theatres.html (app.js) and trapdoor.html. */
 (function (root) {
   'use strict';
   var GAME = '/midtown_theater_gms/assets/';

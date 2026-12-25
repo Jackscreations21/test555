@@ -1,7 +1,8 @@
 /* Theater schedule page.
    Reads access.json (optional PIN gate, pin-gate.js) and schedule.json (the schedule, checked by
    schedule-core.js, which edit.html shares), and other-shows.json (what plays at the other theatres, by
-   the rules in shows-core.js: only drawn on the calendar and named in the list),
+   the rules in shows-core.js: only drawn on the calendar and named in the list), with the holiday weeks
+   from the game's hours.json (game-files.js, trapdoor-core.js),
    works out each performance's day sheet, and keeps a live countdown.
    Plain JavaScript, no dependencies. See SCHEMA.md for the data rules. */
 (function () {
@@ -277,6 +278,7 @@
   var byDay = {};        // "YYYY-MM-DD" (theatre's date) -> sheets that day, soonest first
   var lastNow = 0;
   var others = [];       // the shows at the other theatres
+  var holiday = null;    // date -> the holiday week that gives it a matinee, or null
   var picked = null;     // id of the chip that was clicked, to highlight its card
 
   function theatreToday() { return cal.todayIn(S.timezone, Date.now()); }
@@ -299,7 +301,7 @@
   function calShows(date) {
     return (byDay[date] || []).map(function (x) {
       return { id: x.p.id, curtain: x.p.curtain, past: x.end <= lastNow, example: x.p.example === true };
-    }).concat(ShowsCore.byShow(others, date).map(function (x) {
+    }).concat(ShowsCore.byShow(others, date, holiday).map(function (x) {
       var last = { date: date, curtain: x.curtains[x.curtains.length - 1], show: x.show };
       return { id: x.ids[0], curtain: x.curtains[0], times: x.curtains, past: endOf(last) <= lastNow, show: x.show.short || x.show.title, color: ShowsCore.color(x.show) };
     }));
@@ -332,7 +334,7 @@
     box.textContent = '';
     var day = calView.getOpen();
     if (!day) { box.appendChild(el('p', 'empty', 'Pick a day on the calendar to see its day sheet.')); return; }
-    var list = byDay[day] || [], away = ShowsCore.on(others, day);
+    var list = byDay[day] || [], away = ShowsCore.on(others, day, holiday);
     var h = el('h3', 'cal-detail-title', cal.dayLabel(day, { long: true }));
     h.id = 'cal-detail-title';
     box.appendChild(h);
@@ -367,7 +369,7 @@
     var m = cal.monthOf(date), s = calView.shown();
     if (m.y !== s.y || m.m !== s.m) calView.goTo(date);
     renderCalendar(Date.now());
-    var n = (byDay[date] || []).length + ShowsCore.on(others, date).length;
+    var n = (byDay[date] || []).length + ShowsCore.on(others, date, holiday).length;
     $('cal-status').textContent = cal.dayLabel(date, { long: true }) + ': ' + (n ? n + (n === 1 ? ' show' : ' shows') + ', day sheet below' : 'no show');
     var box = $('cal-detail');
     var target = picked ? box.querySelector('[data-show="' + CSS.escape(picked) + '"]') : null;
@@ -449,9 +451,15 @@
     .then(gate)
     .then(function () {
       // Without the other theatres' file the page still shows its own schedule.
-      return Promise.all([loadJson('schedule.json'), loadJson('other-shows.json').catch(function () { return null; })]);
+      return Promise.all([loadJson('schedule.json'), loadJson('other-shows.json').catch(function () { return null; }),
+        GameFiles.load('trapdoor/hours.json', TrapdoorCore.readHours).catch(function () { return null; })]);
     })
-    .then(function (got) { others = ShowsCore.readShows(got[1]); start(got[0]); })
+    .then(function (got) { 
+      others = ShowsCore.readShows(got[1]);
+      var H = got[2] && TrapdoorCore.readHours(got[2].data);
+      if (H) holiday = function (date) { return TrapdoorCore.matineeOn(H, date); };
+      start(got[0]);
+    })
     .catch(function (e) {
       showError('The schedule could not be opened', [e && e.message ? e.message : String(e)], true);
     });
