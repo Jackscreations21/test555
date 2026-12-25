@@ -115,7 +115,7 @@
   }
 
   /* ---------- the month ---------- */
-  var KIND_WORD = { weekday: 'Weekday', weekend: 'Weekend', extended: 'Long hours', full: 'Full day' };
+  var KIND_WORD = { weekday: 'Weekday', weekend: 'Weekend', extended: 'Long hours', full: 'Full day', summer: 'Summer holidays' };
   function kindWord(day) { return day.holiday || KIND_WORD[day.kind]; }
   // How many things can be booked on a day right now.
   function freeOn(it, date) {
@@ -155,7 +155,7 @@
   function dayWords(date) {
     var day = dayOf(date), mine = mineOn(date);
     return cal.dayLabel(date, { long: true }) + (date === clock.date ? ', today' : '') + ', ' +
-      (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'long hours, by you' : day.kind === 'full' ? 'full day, by you' : day.kind) +
+      (day.kind === 'holiday' ? 'holiday week, ' + day.holiday : day.kind === 'extended' ? 'long hours, by you' : day.kind === 'full' ? 'full day, by you' : day.kind === 'summer' ? 'summer holidays' : day.kind) +
       (openOn(date) ? ', open ' : ', not open yet, planned hours ') + trap.hoursWords(day) + (day.karts ? ', karts run' + trackWords(layoutOf(date)) : '') + (date === opens ? ', opening day' : '') +
       (editing ? (!switches(date) ? ', cannot be switched' : editWhat === 'track' ? ', press Enter for ' + (editLayout ? 'layout ' + editLayout : 'the scheduled track') : editWhat === 'karts' ? (day.karts ? ', press Enter to close the karts' : ', press Enter to open the karts') :
         day.kind === (editFull ? 'full' : 'extended') ? ', press Enter for normal hours' : editFull ? ', press Enter for a full day' : ', press Enter for the long hours') :
@@ -284,7 +284,7 @@
     $('edit-help').textContent = track ? 'Pick a track, then click any day the karts run. As scheduled: the big track every Saturday and every other Sunday, the small one on the other days, A and B by turns.' :
       karts ? 'Click a weekday to open the go-karts that day. Click it again to close them. They run every weekend and holiday week already. This does not change the hours.' :
       (H.full ? 'Pick the hours, then click a weekday to give it them. Click it again to put it back to ' : 'Click a weekday to give it the long hours. Click it again to put it back to ') +
-      trap.weekdayWords(H) + '. Weekends and holiday weeks have the long hours already. This does not open the go-karts.';
+      trap.weekdayWords(H) + '. ' + (H.summer ? 'Summer holidays, ' + trap.summerWords(H) + '. ' : '') + 'Weekends and holiday weeks have the long hours already. This does not open the go-karts.';
     $('edit-undo').disabled = !undos.length;
     $('edit-clear').textContent = L.clear;
     $('edit-clear').disabled = !list.length;

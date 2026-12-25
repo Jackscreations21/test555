@@ -44,6 +44,28 @@ test('Fridays run to 11 pm on ordinary weeks, and the escape games run later wit
   assert.strictEqual(trap.weekdayWords(H), '4:00 pm to 9:00 pm (Fridays 4:00 pm to 11:00 pm)');
   var f = copy(HOURS); delete f.weekday.days; assert.strictEqual(trap.weekdayWords(trap.readHours(f)), '4:00 pm to 9:00 pm');
 });
+test('the summer holidays, 29 June to 5 September: weekdays 10 am to 9 pm, Fridays to 11 pm', function () {
+  function d(k, x) { var q = trap.dayOf(H, k, x || []); return [q.kind, q.open, q.close]; }
+  eq(d('2027-07-14'), ['summer', 600, 1260]); eq(d('2027-07-16'), ['summer', 600, 1380]); eq(d('2027-06-28')[0], 'holiday');   // the week of July 4 starts that Monday
+  eq(d('2028-06-28'), ['weekday', 960, 1260]); eq(d('2028-06-29'), ['summer', 600, 1260]); eq(d('2027-09-03'), ['summer', 600, 1380]); eq(d('2029-09-05')[0], 'holiday'); eq(d('2027-09-13')[0], 'weekday');
+  eq(d('2027-07-17'), ['weekend', 480, 1380]); eq(d('2027-07-01')[0], 'holiday'); eq(d('2027-05-12'), ['weekday', 960, 1260]);
+  assert.strictEqual(trap.summerWords(H), '29 June to 5 September: 10:00 am to 9:00 pm (Fridays 10:00 am to 11:00 pm)');
+});
+test('in the summer a day can be given the long hours, but "full" does nothing: it is open in the daytime already', function () {
+  var k = '2027-07-14'; assert.strictEqual(trap.dayOf(H, k, [k + ' full']).kind, 'summer'); assert.strictEqual(trap.dayOf(H, k, [k]).kind, 'extended');
+  assert.ok(/daytime already/.test(trap.toggleDay(H, k, [], '2027-07-01', true).problem));
+  eq(trap.toggleDay(H, k, [k + ' full'], '2027-07-01', false), { list: [k], on: true }); eq(trap.toggleDay(H, k, [k], '2027-07-01', false), { list: [], on: false });
+});
+test('without a summer in the file the weekdays are evenings all year', function () {
+  var f = copy(HOURS); delete f.summer; eq(trap.dayOf(trap.readHours(f), '2027-07-14', []).kind, 'weekday'); assert.strictEqual(trap.summerWords(trap.readHours(f)), '');
+  f.summer = { open: '10:00', close: '21:00', from: 'soon', to: '09-05' }; assert.strictEqual(trap.readHours(f).summer, null);
+});
+test('a summer weekday: escape games from 10 am to a last one ending by 9 pm, at the weekday price; bowling by the hour from 10', function () {
+  var t = Object.create(T), k = '2027-07-14', q = trap.dayOf(H, k, []); t.hours = function (d) { return trap.dayOf(H, d, []); };
+  eq(esc.startsFor(t, 1, k), ['10:00', '11:15', '12:30', '13:45', '15:00', '16:15', '17:30', '18:45', '20:00']);
+  assert.strictEqual(trap.priceOf(PRICES, 'escape', q, k, '15:00').each, 45); assert.strictEqual(trap.priceOf(PRICES, 'escape', trap.dayOf(H, '2027-07-16', []), '2027-07-16', '18:00').each, 49); assert.strictEqual(trap.priceOf(PRICES, 'bowling', q, k, '11:00').flat, PRICES.bowling.weekday);
+  var s = trap.startsFor(item('bowling').rule, q); eq([s[0], s[s.length - 1]], ['10:00', '20:00']);
+});
 test('Christmas and New Year crosses the year end: Monday 21 December to Friday 1 January', function () {
   eq(trap.weeksOf(H, 2026)[0], { name: 'Christmas and New Year', from: '2026-12-21', to: '2027-01-01' });
   ['2026-12-21', '2026-12-31', '2027-01-01'].forEach(function (d) {
@@ -383,7 +405,7 @@ function game(name) { return path.join(GAME, 'assets', name); }
 function load(name) { return import(require('url').pathToFileURL(path.resolve(game(name))).href); }
 function json(name) { return JSON.parse(fs.readFileSync(game(name), 'utf8')); }
 if (GAME) {
-  var EXT = ['2026-12-16', '2027-01-05 full', '2027-01-06', '2027-01-13 full', '2027-01-23 full', '2027-03-09', '2028-02-29', '2027-01-09'];
+  var EXT = ['2026-12-16', '2027-01-05 full', '2027-01-06', '2027-01-13 full', '2027-01-23 full', '2027-07-14 full', '2027-07-15', '2027-03-09', '2028-02-29', '2027-01-09'];
   test('GAME: every day of 2026 to 2032 has the hours the game gives it', async function () {
     var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), h = trap.readHours(json('trapdoor/hours.json')), ext = new Set(EXT);
     for (var d = '2026-01-01', n = 0; d < '2033-01-01'; d = dates.addDays(d, 1), n++) {
@@ -397,7 +419,7 @@ if (GAME) {
     var G = (await load('trapdoor/hours.js')).makeHours(json('trapdoor/hours.json')), S = json('escape-rooms/schedule.json'), ext = new Set(EXT);
     var TT = (await load('escape-rooms/timetable.js')).makeTimetable(S, null, function (d) { return G.day(d, ext); }), t = esc.timetable(S);
     t.hours = function (d) { return trap.dayOf(trap.readHours(json('trapdoor/hours.json')), d, EXT); };
-    ['2026-12-15', '2026-12-16', '2026-12-19', '2026-12-23', '2027-01-01', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-09'].forEach(function (d) {
+    ['2026-12-15', '2026-12-16', '2026-12-19', '2026-12-23', '2027-01-01', '2027-01-04', '2027-01-05', '2027-01-06', '2027-01-09', '2027-07-14', '2027-07-16'].forEach(function (d) {
       for (var n = 1; n <= 10; n++) {
         var theirs = []; for (var k = 0; k < TT.slots(n, d); k++) theirs.push(esc.toTime(TT.start(n, k, d)));
         eq(esc.startsFor(t, n, d), theirs, d + ' room ' + n);
@@ -415,7 +437,7 @@ if (GAME) {
     var kinds = ['bowling', 'axe', 'lasertag', 'minigolf', 'climb', 'vr'], C = (await load('trapdoor/crowd.js')).makeCrowd(V, G, { open: kinds.concat('arcade', 'escape') });
     var f = copy(V); kinds.forEach(function (k) { f.attractions[k].ready = true; });
     var its = trap.readVenue(f), h = trap.readHours(json('trapdoor/hours.json'));
-    ['2026-12-16', '2026-12-19', '2026-12-23'].forEach(function (d) {
+    ['2026-12-16', '2026-12-19', '2026-12-23', '2027-07-14'].forEach(function (d) {
       var visits = C.day(d, new Set()).visits;
       kinds.forEach(function (k) {
         assert.ok(visits[k].length > 0, k);

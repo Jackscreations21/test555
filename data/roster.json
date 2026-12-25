@@ -37,6 +37,7 @@
    "name": "Front desk",
    "floor": "f1",
    "weekday": 3,
+   "summer": 4,
    "kartWeekday": 1,
    "weekend": 4,
    "rate": 19,
@@ -146,6 +147,7 @@
    "name": "Party host",
    "floor": "f1",
    "weekday": 2,
+   "summer": 3,
    "weekend": 2,
    "rate": 19
   },
@@ -155,6 +157,7 @@
    "name": "Cleaner",
    "floor": "f1",
    "weekday": 3,
+   "summer": 5,
    "weekend": 7,
    "rate": 23,
    "swap": -20

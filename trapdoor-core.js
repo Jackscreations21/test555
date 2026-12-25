@@ -32,20 +32,30 @@
     if (!isObj(file)) return null;
     var wd = span(file.weekday), we = span(file.weekend);
     if (!wd || !we) return null;
-    var x = isObj(file.extended) ? file.extended : {}, own = {};
-    // a day of the week with hours of its own on ordinary weeks (Fridays run later); what it leaves out is the weekday's
-    if (isObj(file.weekday.days)) Object.keys(file.weekday.days).forEach(function (d) {
-      var v = file.weekday.days[d], o = isObj(v) && span({ open: v.open || file.weekday.open, close: v.close || file.weekday.close });
-      if (o) own[d] = o;
-    });
+    var x = isObj(file.extended) ? file.extended : {}, s = file.summer, su = span(s);
+    var inYear = su && dates.isRealDate('2024-' + s.from) && dates.isRealDate('2024-' + s.to);
     return {
-      weekday: wd, own: own, weekend: we, full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
+      weekday: wd, own: ownDays(file.weekday), weekend: we,
+      summer: inYear ? { open: su.open, close: su.close, own: ownDays(s), name: String(s.name || 'Summer holidays'), from: s.from, to: s.to } : null,   // (the school holidays: weekdays open in the daytime)
+      full: span(file.fullWeekday),   // (full: a weekday he opens for the whole day)
       weekendDays: Array.isArray(file.weekendDays) ? file.weekendDays : [6, 0],
       holidayWeeks: Array.isArray(file.holidayWeeks) ? file.holidayWeeks.filter(isObj) : [],
       key: typeof x.key === 'string' && x.key ? x.key : 'midtown.trapdoor.extended',
       max: whole(x.max, 1, 400)
     };
   }
+
+  // Days of the week with hours of their own (Fridays run later): { '5': { open, close } }. What one leaves
+  // out is the block's own.
+  function ownDays(block) {
+    var out = {};
+    if (isObj(block.days)) Object.keys(block.days).forEach(function (d) {
+      var v = block.days[d], o = isObj(v) && span({ open: v.open || block.open, close: v.close || block.close });
+      if (o) out[d] = o;
+    });
+    return out;
+  }
+  function inSummer(H, date) { return !!H.summer && date.slice(5) >= H.summer.from && date.slice(5) <= H.summer.to; }
 
   function monday(date) { return dates.addDays(date, -((cal.weekday(date) + 6) % 7)); }
   function real(date) { return dates.isRealDate(date) ? date : null; }
@@ -86,13 +96,14 @@
 
   /* What a day is: { open, close, kind, holiday }, and karts (do they run?) when kartDays is given.
        kind   'holiday', 'weekend', 'extended' or 'full' (weekdays on his list: "2027-01-06" keeps the
-              weekend hours, "2027-01-06 full" a full weekday's) or 'weekday' */
+              weekend hours, "2027-01-06 full" a full weekday's), 'summer' (a weekday of the school summer
+              holidays, open in the daytime already, so "full" does nothing to it) or 'weekday' */
   var FULL = ' full';
   function dayOf(H, date, extended, kartDays) {
     var h = holidayOf(H, date);
     var kind = h ? 'holiday' : H.weekendDays.indexOf(cal.weekday(date)) >= 0 ? 'weekend' :
-      extended.indexOf(date) >= 0 ? 'extended' : H.full && extended.indexOf(date + FULL) >= 0 ? 'full' : 'weekday';
-    var q = kind === 'weekday' ? H.own[cal.weekday(date)] || H.weekday : kind === 'full' ? H.full : H.weekend;
+      extended.indexOf(date) >= 0 ? 'extended' : inSummer(H, date) ? 'summer' : H.full && extended.indexOf(date + FULL) >= 0 ? 'full' : 'weekday';
+    var q = kind === 'weekday' ? H.own[cal.weekday(date)] || H.weekday : kind === 'summer' ? H.summer.own[cal.weekday(date)] || H.summer : kind === 'full' ? H.full : H.weekend;
     var day = { open: q.open, close: q.close, kind: kind, holiday: h };
     if (kartDays) day.karts = kartsRun(H, date, kartDays);
     return day;
@@ -206,10 +217,18 @@
   // "Opening soon", or "Opens Sat 6 Mar" (long: the whole date) once there is one.
   function opensWords(opens, long) { return opens ? 'Opens ' + cal.dayLabel(opens, { long: long }) : 'Opening soon'; }
   function clock(min) { return cal.clock12(toTime(Math.round(min) % 1440)); }   // (a kart heat ends part of the way through a minute)
-  // An ordinary weekday's hours, with the days that have their own: "4:00 pm to 9:00 pm (Fridays 4:00 pm to 11:00 pm)".
-  function weekdayWords(H) {
-    var own = Object.keys(H.own).map(function (d) { return cal.DAY_LONG[d] + 's ' + hoursWords(H.own[d]); });
-    return hoursWords(H.weekday) + (own.length ? ' (' + own.join(', ') + ')' : '');
+  // Does the day keep the weekend's hours (and its prices)?
+  function isLong(day) { return day.kind === 'weekend' || day.kind === 'holiday' || day.kind === 'extended'; }
+  // An ordinary weekday's hours, with the days that have their own: "4:00 pm to 9:00 pm (Fridays 4:00 pm to
+  // 11:00 pm)"; summerWords the same for the summer holidays, '' without any.
+  function blockWords(q, days) {
+    var own = Object.keys(days).map(function (d) { return cal.DAY_LONG[d] + 's ' + hoursWords(days[d]); });
+    return hoursWords(q) + (own.length ? ' (' + own.join(', ') + ')' : '');
+  }
+  function weekdayWords(H) { return blockWords(H.weekday, H.own); }
+  function summerWords(H) {
+    function day(md) { return cal.dayLabel('2024-' + md, { long: true }).split(' ').slice(1, 3).join(' '); }
+    return H.summer ? day(H.summer.from) + ' to ' + day(H.summer.to) + ': ' + blockWords(H.summer, H.summer.own) : '';
   }
   function hoursWords(q) { return clock(q.open) + ' to ' + clock(q.close); }
 
@@ -233,6 +252,7 @@
     if (day.kind === 'holiday') return { problem: label + ' is in a holiday week (' + day.holiday + '), so it has the long hours already.' };
     if (day.kind === 'weekend') return { problem: label + ' is a weekend day, so it has the long hours already.' };
     if (date < today) return { problem: label + ' is over, so its hours stay as they were.' };
+    if (full && inSummer(H, date)) return { problem: label + ' is in the summer holidays, so it is open in the daytime already. The long hours can still be given.' };
     var others = extended.filter(function (d) { return d.slice(0, 10) !== date; });
     if (day.kind === (full ? 'full' : 'extended')) return { list: others, on: false };
     return others.length >= H.max ? { problem: 'That is as many extended days as the game can keep (' + H.max + ').' } : { list: tidy(others.concat(entry)), on: true };
@@ -349,7 +369,7 @@
      The busy times are the game's (assets/money/ledger.js): days with the weekend's hours, and for the
      escape rooms Friday evenings, for bowling every evening. */
   function priceOf(prices, kind, day, date, start) {
-    var p = prices && prices[kind], long = day.kind !== 'weekday' && day.kind !== 'full';
+    var p = prices && prices[kind], long = isLong(day);
     function late(from) { return esc.isTime(from) && !!start && toMin(start) >= toMin(from); }
     if (!isObj(p)) return null;
     if (kind === 'bowling') {
@@ -460,7 +480,7 @@
   }
 
   var api = {
-    KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, clock: clock,
+    KINDS: KINDS, isDay: dates.isRealDate, readHours: readHours, weeksOf: weeksOf, holidayOf: holidayOf, dayOf: dayOf, hoursWords: hoursWords, weekdayWords: weekdayWords, summerWords: summerWords, isLong: isLong, clock: clock,
     readExtended: readExtended, toggleDay: toggleDay, KART_KEY: KART_KEY, KART_MAX: KART_MAX, kartsAlways: kartsAlways, kartsRun: kartsRun, nextKartDay: nextKartDay, toggleKartDay: toggleKartDay,
     LAYOUT_KEY: LAYOUT_KEY, LAYOUT_MAX: LAYOUT_MAX, LAYOUTS: LAYOUTS, layoutOf: layoutOf, readLayouts: readLayouts, chooseLayout: chooseLayout,
     layoutDifference: layoutDifference, undoLayouts: undoLayouts, readLayoutNames: readLayoutNames,

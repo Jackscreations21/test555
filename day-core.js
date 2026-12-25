@@ -10,7 +10,7 @@
    An entry: { start, end (or null), floor, what, kind, series, more, power, guess, soon, mine }
      start, end   minutes after midnight; past 1440 is after midnight
      floor        a level of venue.json, or 'all' for the whole building
-     kind         staff, doors, open, game, reset, session, race, package, group, league, garage, glow, clean, last, night,
+     kind         staff, doors, open, game, reset, session, race, package, group, camp, league, garage, glow, clean, last, night,
                   change (the kart crew change the track over), mine
      room         the escape room's number
      series       entries with the same one are shown as one row that opens: { key, name, about? }
@@ -77,11 +77,11 @@
   function inOrder(a, b) { return a.start - b.start || rank(a) - rank(b) || (a.end || a.start) - (b.end || b.start) || (a.what < b.what ? -1 : a.what > b.what ? 1 : 0); }
 
   function estimate(w) {
-    var q = w.day, out = [], long = q.kind !== 'weekday' && q.kind !== 'full';
+    var q = w.day, out = [], long = trap.isLong(q);
     function add(start, end, floor, what, kind, o) { var e = { start: start, end: end, floor: floor, what: what, kind: kind }, k; for (k in o) e[k] = o[k]; out.push(e); }
     function item(kind) { return w.items.filter(function (i) { return i.kind === kind; })[0]; }
     var roles = w.roster ? w.roster.roles.filter(function (r) { return !r['for'] || (item(r['for']) && !(r['for'] === 'karts' && !q.karts)); }) : [];
-    function places(r) { return long ? r.weekend : r.weekday; }
+    function places(r) { return long ? r.weekend : q.kind === 'summer' && r.summer || r.weekday; }
     function heads(list) { return list.reduce(function (n, r) { return n + places(r); }, 0); }
     var shifts = roles.filter(function (r) { return !r.once && !r.night; }), nights = roles.filter(function (r) { return r.night; });
 

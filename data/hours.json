@@ -18,6 +18,19 @@
   "open": "08:00",
   "close": "23:00"
  },
+ "summer": {
+  "name": "Summer holidays",
+  "from": "06-29",
+  "to": "09-05",
+  "open": "10:00",
+  "close": "21:00",
+  "days": {
+   "5": {
+    "close": "23:00",
+    "crowd": "summerFriday"
+   }
+  }
+ },
  "weekendDays": [
   6,
   0

@@ -26,6 +26,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --ext: #c9a6f2; --ext-bg: #30214a; --ext-ink: #e9dcfb; } }
 :root[data-theme="dark"] { --ext: #c9a6f2; --ext-bg: #30214a; --ext-ink: #e9dcfb; }
 .day-weekday { background: var(--paper); border-color: var(--done); color: var(--ink); }
+/* the summer holidays' weekdays */
+:root { --sum: #0f766e; --sum-bg: #d9f1ee; --sum-ink: #0b4a45; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sum: #6fd6cb; --sum-bg: #12322f; --sum-ink: #c9f2ed; } }
+:root[data-theme="dark"] { --sum: #6fd6cb; --sum-bg: #12322f; --sum-ink: #c9f2ed; }
+.day-summer { background: var(--sum-bg); border-color: var(--sum); color: var(--sum-ink); }
 .day-weekend { background: var(--mat-bg); border-color: var(--mat); color: var(--mat-ink); }
 .day-holiday { background: var(--eve-bg); border-color: var(--eve); color: var(--eve-ink); }
 .day-extended { background: var(--ext-bg); border-color: var(--ext); color: var(--ext-ink); }
@@ -100,6 +105,7 @@
 .ev-more { display: block; color: var(--muted); font-size: 0.86rem; }
 .ev-floor { color: var(--muted); font-size: 0.85rem; }
 .ev-doors, .ev-last { border-left-color: var(--accent); }
+.ev-camp { border-left-color: var(--sum); }
 .ev-package, .ev-group { border-left-color: var(--eve); }
 .ev-league { border-left-color: var(--ext); }
 .ev-game, .ev-session, .ev-open { border-left-color: var(--mat); }

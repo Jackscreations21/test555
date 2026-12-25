@@ -168,7 +168,8 @@ be booked for a day before it opens. Without an `opens` line the building counts
 
 ### Extending the hours of a day, and opening the go-karts
 
-Ordinary weekdays are evenings only (4:00 pm to 9:00 pm, Fridays to 11:00 pm); weekends and holiday weeks are 8:00 am to 11:00 pm.
+Ordinary weekdays are evenings only (4:00 pm to 9:00 pm, Fridays to 11:00 pm); in the school summer holidays (29 June to 5 September)
+they are 10:00 am to 9:00 pm, Fridays to 11:00 pm; weekends and holiday weeks are 8:00 am to 11:00 pm.
 
 1. Press **Edit hours** above the calendar.
 2. Pick **Full day** (10:00 am to 8:00 pm) or **Long hours** (8:00 am to 11:00 pm), then click a weekday. Click it again to put it back.

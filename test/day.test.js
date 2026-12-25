@@ -140,6 +140,11 @@ test('a company before the doors: the early staff, then a private party until th
   var list = day.scheduleFor(world(WEEKDAY, { evening: true, early: { start: 730, end: 960, team: 685, what: 'Bowling' } }));
   assert.strictEqual(first(list, 'The early staff come in for your company'), 685); assert.strictEqual(first(list, 'Private party until 4:00 pm'), 730); assert.strictEqual(list[0].start, 685);
 });
+test('a summer weekday: staff at 9:30 am, open 10 to 9; the game\'s day camps are rows of their own', function () {
+  var list = day.scheduleFor(world('2027-07-14')); assert.strictEqual(first(list, 'The first staff arrive'), hm('09:30')); assert.strictEqual(first(list, 'The Trapdoor closes'), hm('21:00'));
+  var c = day.scheduleFor(world('2027-07-14', { game: [{ start: '10:35', floor: 'f1', what: 'Summer camp: Camp Firefly, 30 children and their leaders', kind: 'camp', count: 30 }] }))[0];
+  eq([c.kind, c.start, c.end, c.floor], ['camp', hm('10:35'), null, 'f1']);
+});
 test('now', function () {
   assert.ok(day.isNow({ start: 600, end: 660 }, 600)); assert.ok(!day.isNow({ start: 600, end: 660 }, 660)); assert.ok(!day.isNow({ start: 600, end: null }, 600));
 });
@@ -167,7 +172,7 @@ async function withGame() {
   function pick(list, kinds) { return list.filter(function (e) { return kinds.indexOf(e.kind) >= 0; }).map(function (e) { return [e.start, e.end, e.floor, e.series ? e.series.key : e.what, e.power || ''].join(' '); }).sort(); }
   var shut = JSON.parse(JSON.stringify(files.venue)); shut.attractions.karts.ready = false;
   test('GAME: its list and ours have the same games, resets, sessions, races and garage times', function () {
-    [[WEEKDAY, []], [WEEKEND, []], ['2026-12-23', []], [WEEKDAY, [WEEKDAY]]].forEach(function (x) {
+    [[WEEKDAY, []], [WEEKEND, []], ['2026-12-23', []], [WEEKDAY, [WEEKDAY]], ['2027-07-14', []], ['2027-07-16', []]].forEach(function (x) {
       [files.venue, shut].forEach(function (v) {
         var b = both(x[0], v, x[1]);
         ['game', 'reset', 'session', 'race', 'garage'].forEach(function (k) { eq(pick(b.theirs, [k]), pick(b.ours, [k]), x[0] + ' ' + k); });

@@ -139,7 +139,7 @@ function run(E, V, HF, M) {
     E.groupStarts(E.groupOf('lanes'), TUE, none, [], play, 30).forEach(function (x) { var a = esc.toMin(x.start); assert.strictEqual(x.free, a + 60 <= 1140 || a >= 1230, x.start); });
   });
   test('the hours are the game\'s own on every kind of day', function () {
-    [[SAT, []], [WED, []], [WED, [WED]], [WED, [WED + ' full']], ['2026-12-23', []], ['2027-01-08', []]].forEach(function (d) {
+    [[SAT, []], [WED, []], [WED, [WED]], [WED, [WED + ' full']], ['2026-12-23', []], ['2027-01-08', []], ['2027-07-14', []], ['2027-07-16', []], ['2027-07-14', ['2027-07-14 full']], ['2027-07-14', ['2027-07-14']]].forEach(function (d) {
       var q = trap.dayOf(H, d[0], d[1]); eq(E.hoursOn(d[0], { extended: d[1] }), { open: q.open, close: q.close });
     });
   });
